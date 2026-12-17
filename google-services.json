@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "278452929604",
+    "project_id": "starscale-ee38c",
+    "storage_bucket": "starscale-ee38c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:278452929604:android:a4b63f1bff162fe0bba811",
+        "android_client_info": {
+          "package_name": "app.starscale.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA9epbU4OGO0Kf38eaz3ynkOWhHfcuITHY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

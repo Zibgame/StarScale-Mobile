@@ -25,7 +25,8 @@
         "POST_NOTIFICATIONS",
         "VIBRATE",
         "READ_MEDIA_IMAGES"
-      ]
+      ],
+      "googleServicesFile": "./google-services.json"
     },
     "plugins": [
       "expo-router",
@@ -46,7 +47,8 @@
         {
           "color": "#2047FD",
           "sounds": [
-            "./assets/sounds/kaching.wav","./assets/sounds/aurora.wav",
+            "./assets/sounds/kaching.wav",
+            "./assets/sounds/aurora.wav",
             "./assets/sounds/pulse.wav",
             "./assets/sounds/glass.wav",
             "./assets/sounds/drop.wav",
