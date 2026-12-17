@@ -5,7 +5,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ["README.md"]
+    # Only native changes need a new APK; JavaScript changes go out as live updates (infra/publish-mobile-update.mjs in the StarScale repo).
+    paths: ["package.json", "package-lock.json", "app.json", "assets/sounds/**", ".github/workflows/android.yml"]
 concurrency: { group: android-apk, cancel-in-progress: true }
 jobs:
   apk:

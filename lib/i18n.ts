@@ -159,7 +159,9 @@ const fr: Record<string, string> = {
  "Phones": "Téléphones",
  "Update": "Mise à jour"
 };
-const tables: Partial<Record<Locale, Record<string, string>>> = { fr };
+import { more } from "./i18n-more";
+const column = (index: number) => Object.fromEntries(Object.entries(more).map(([key, row]) => [key, row[index]!]));
+const tables: Partial<Record<Locale, Record<string, string>>> = { fr, es: column(0), de: column(1), it: column(2), pt: column(3) };
 
 export function translate(locale: Locale, text: string, params?: Record<string, string | number>) {
   const found = (tables[locale]?.[text] ?? text);
