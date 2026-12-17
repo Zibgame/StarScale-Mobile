@@ -5,6 +5,9 @@ export type Locale = (typeof locales)[number];
 export const localeNames: Record<Locale, string> = { en: "English", fr: "Français", es: "Español", de: "Deutsch", it: "Italiano", pt: "Português" };
 
 const fr: Record<string, string> = {
+ "Downloading the sound…": "Téléchargement du son…",
+ "This sound needs a newer app version.": "Ce son demande une version plus récente de l’appli.",
+ "Could not download the sound. Check the connection.": "Impossible de télécharger le son. Vérifiez la connexion.",
  "Settings for": "Réglages pour",
  "All shops": "Toutes les boutiques",
  "The default for every shop.": "La valeur par défaut de chaque boutique.",

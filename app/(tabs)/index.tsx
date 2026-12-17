@@ -5,7 +5,7 @@ import Svg, { Path, Rect, Text as SvgText } from "react-native-svg";
 import { Fluid, type Tint } from "@/components/Fluid";
 import { Body, Card, Failure, Label, Page } from "@/components/ui";
 import { pushRegistered, testLocal } from "@/lib/alerts";
-import { readAlertPrefs, shopWants, toneFor } from "@/lib/alertPrefs";
+import { customFor, readAlertPrefs, shopWants, toneFor } from "@/lib/alertPrefs";
 import { day, money } from "@/lib/i18n";
 import { font, usePrefs } from "@/lib/prefs";
 import { useShops } from "@/lib/shops";
@@ -71,7 +71,8 @@ export default function Today() {
       if (await pushRegistered()) return;
       const prefs = await readAlertPrefs();
       if (!shopWants(prefs, shop.id, "sale")) return;
-      await testLocal("sale", toneFor(prefs, shop.id, "sale"), prefs.vibrate.sale, t("New sale · {amount}", { amount: money(locale, Math.max(0, now.revenue - before.revenue), shop.currency) }), shop.name, prefs.customTone);
+      const tone = toneFor(prefs, shop.id, "sale");
+      await testLocal("sale", tone, prefs.vibrate.sale, t("New sale · {amount}", { amount: money(locale, Math.max(0, now.revenue - before.revenue), shop.currency) }), shop.name, customFor(prefs, tone));
     })();
   }, [data0?.orders]);
 
