@@ -54,6 +54,7 @@ export default function Today() {
   const { width } = useWindowDimensions();
   const key = shop?.connected ? shop.id : null;
   const today = useData<Today>(key ? `/api/mobile/v1/today?shop=${key}` : null, focused ? 60_000 : 0);
+  const tracking = useData<{ tracking_ready: number | null }>(key ? `/api/mobile/v1/tracking?shop=${key}` : null, focused ? 180_000 : 0);
   const orders = useData<Orders>(key ? `/api/mobile/v1/orders?shop=${key}` : null, focused ? 120_000 : 0);
 
   // While the app is open it rings by itself when a new order shows up (the server push does it when the app is closed, once Firebase is set up).
@@ -91,7 +92,7 @@ export default function Today() {
   const amount = Number(data?.revenue?.[main] ?? 0);
   const others = currencies.filter((item) => item !== main);
   const heroHeight = 330;
-  const refresh = () => { void today.refresh(); void orders.refresh(); };
+  const refresh = () => { void today.refresh(); void orders.refresh(); void tracking.refresh(); };
 
   return (
     <Page refresh={refresh}>
@@ -117,7 +118,7 @@ export default function Today() {
             {[
               { n: data?.orders, label: t("Orders") },
               { n: data?.to_ship, label: t("To ship") },
-              { n: data?.tracking_ready, label: t("Tracking ready") },
+              { n: tracking.data ? tracking.data.tracking_ready : undefined, label: t("Tracking ready") },
             ].map((item, index) => (
               <View key={index} style={{ flex: 1, paddingHorizontal: 16, justifyContent: "center" }}>
                 <Text style={{ color: "#fff", fontFamily: font.bold, fontSize: 30, letterSpacing: -1 }}>{item.n === undefined ? "—" : item.n === null ? "–" : item.n}</Text>
