@@ -14,13 +14,18 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0B0D12",
+        "backgroundColor": "#0C0E13",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.starscale.mobile"
+      "package": "app.starscale.mobile",
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "VIBRATE",
+        "READ_MEDIA_IMAGES"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -32,7 +37,53 @@
           "backgroundColor": "#ffffff"
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      "expo-secure-store",
+      "expo-audio",
+      "expo-asset",
+      [
+        "expo-notifications",
+        {
+          "color": "#2047FD",
+          "sounds": [
+            "./assets/sounds/aurora.wav",
+            "./assets/sounds/pulse.wav",
+            "./assets/sounds/glass.wav",
+            "./assets/sounds/drop.wav",
+            "./assets/sounds/beam.wav"
+          ]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "StarScale reads the images you choose."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "StarScale saves your finished photos to the gallery.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "StarScaleToday",
+              "label": "StarScale",
+              "description": "Sales today of your active shop",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

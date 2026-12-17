@@ -9,8 +9,8 @@ export type Mode = "system" | "light" | "dark";
 
 // The brand: electric blue, sky, night blue and warm paper (starscale-art-direction).
 export const palettes = {
-  light: { bg: "#F3F1EB", card: "#FFFFFF", ink: "#111318", muted: "#5B5F6A", rule: "#DAD6CB", blue: "#2047FD", sky: "#71B9FF", ok: "#15803D", warn: "#B45309", danger: "#B3261E" },
-  dark: { bg: "#0B0D12", card: "#111318", ink: "#F3F1EB", muted: "#9BA0AD", rule: "#232733", blue: "#2047FD", sky: "#71B9FF", ok: "#22C55E", warn: "#F59E0B", danger: "#FF8A80" },
+  light: { bg: "#F3F1EB", card: "#FBFAF6", ink: "#111318", muted: "#555A66", rule: "#CFCABD", blue: "#2047FD", sky: "#71B9FF", ok: "#15803D", warn: "#B45309", danger: "#B3261E", onBlue: "#FFFFFF" },
+  dark: { bg: "#0C0E13", card: "#14171E", ink: "#F3F1EB", muted: "#A4A9B6", rule: "#262B38", blue: "#3A5CFF", sky: "#71B9FF", ok: "#34D399", warn: "#FBBF24", danger: "#FF8A80", onBlue: "#FFFFFF" },
 };
 export type Palette = typeof palettes.light;
 
@@ -47,3 +47,6 @@ export function usePrefs() {
   if (!value) throw new Error("PrefsProvider is missing");
   return value;
 }
+
+/** Inter Bold carries the structure, Instrument Serif Italic the editorial accent (starscale-art-direction). */
+export const font = { bold: "Inter_700Bold", medium: "Inter_500Medium", regular: "Inter_400Regular", serif: "InstrumentSerif_400Regular_Italic" } as const;

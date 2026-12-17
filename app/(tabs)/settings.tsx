@@ -1,23 +1,35 @@
 import Constants from "expo-constants";
 import * as Updates from "expo-updates";
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Card, Screen } from "@/components/Screen";
+import { useEffect, useState } from "react";
+import { Pressable, Switch, Text, View } from "react-native";
+import { Body, Button, Card, Choice, Confirm, Label, Page, Row, Title } from "@/components/ui";
+import { enablePush, preview, testLocal } from "@/lib/alerts";
+import { tones, useAlertPrefs, type Kind, type Tone } from "@/lib/alertPrefs";
+import { api } from "@/lib/api";
+import { appVersion, useAuth } from "@/lib/auth";
 import { localeNames, locales, type Locale } from "@/lib/i18n";
-import { usePrefs, type Mode } from "@/lib/prefs";
+import { font, usePrefs, type Mode } from "@/lib/prefs";
+import { useShops } from "@/lib/shops";
+import { useData } from "@/lib/useData";
 
-function Choice({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  const { colors } = usePrefs();
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: "center", borderWidth: 1, borderColor: on ? colors.blue : colors.rule, backgroundColor: on ? colors.blue : "transparent" }}>
-      <Text style={{ color: on ? "#fff" : colors.ink, fontWeight: "600" }}>{label}</Text>
-    </Pressable>
-  );
-}
+type Devices = { devices: { id: string; name: string; model: string | null; created_at: string; last_seen_at: string; push: boolean; current: boolean }[] };
 
 export default function Settings() {
   const { t, colors, mode, setMode, locale, setLocale } = usePrefs();
-  const [update, setUpdate] = useState<"idle" | "checking" | "ready" | "none" | "failed">("idle");
+  const { shops } = useShops();
+  const { signOut, deviceName } = useAuth();
+  const { prefs, update } = useAlertPrefs(locale);
+  const devices = useData<Devices>("/api/mobile/v1/devices");
+  const [pushState, setPushState] = useState<"unknown" | "ok" | "denied" | "unavailable">("unknown");
+  const [message, setMessage] = useState("");
+  const [update_, setUpdate] = useState<"idle" | "checking" | "ready" | "none" | "failed">("idle");
+  const [unlink, setUnlink] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => { void enablePush().then(setPushState); }, []);
+  const fmt = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  const current = devices.data?.devices.find((item) => item.current);
+  const toneName = (tone: Tone) => ({ aurora: "Aurora", pulse: "Pulse", glass: "Glass", drop: "Drop", beam: "Beam", system: t("System sound"), silent: t("Silent") })[tone];
+
   async function check() {
     setUpdate("checking");
     try {
@@ -29,35 +41,90 @@ export default function Settings() {
       setUpdate("failed");
     }
   }
-  const label = { color: colors.muted, fontSize: 13, marginBottom: 8 };
+
+  const alertBlock = (kind: Kind, title: string) => (
+    <Card key={kind}>
+      <Label>{title}</Label>
+      <Row>
+        {tones.map((tone) => (
+          <Choice key={tone} label={toneName(tone)} on={prefs.sounds[kind] === tone} onPress={() => { update((before) => ({ ...before, sounds: { ...before.sounds, [kind]: tone } })); preview(tone, prefs.vibrate[kind]); }} />
+        ))}
+      </Row>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
+        <Body>{t("Vibration")}</Body>
+        <Switch value={prefs.vibrate[kind]} onValueChange={(value) => update((before) => ({ ...before, vibrate: { ...before.vibrate, [kind]: value } }))} trackColor={{ true: colors.blue }} />
+      </View>
+      <Button label={t("Test this alert")} kind="quiet" onPress={async () => {
+        const ok = await testLocal(kind, prefs.sounds[kind], prefs.vibrate[kind], kind === "sale" ? t("New sale · {amount}", { amount: "€32.90" }) : t("{count} tracking numbers ready to send", { count: 3 }), t("Test alert: nothing was sent."));
+        setMessage(ok ? t("Test sent. It arrives in a second.") : t("Allow notifications for StarScale in the phone settings."));
+      }} />
+    </Card>
+  );
+
   return (
-    <Screen title={t("Settings")}>
+    <Page>
+      <Title accent={t("Settings")}>{t("Your")}</Title>
+
       <Card>
-        <Text style={label}>{t("Theme")}</Text>
-        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {(["system", "light", "dark"] as Mode[]).map((item) => <Choice key={item} label={t(item === "system" ? "System" : item === "light" ? "Light" : "Dark")} on={mode === item} onPress={() => setMode(item)} />)}
-        </View>
+        <Label>{t("This device")}</Label>
+        <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 20 }}>{current?.name ?? deviceName}</Text>
+        <Body muted>{[current?.model, current ? `${t("Last sign-in")}: ${fmt(current.created_at)}` : null].filter(Boolean).join(" · ")}</Body>
+        <Body muted>{t("Version")} {appVersion() || Constants.expoConfig?.version}</Body>
+      </Card>
+
+      <Card>
+        <Label>{t("Phones on your account")}</Label>
+        {devices.data?.devices.map((item) => (
+          <View key={item.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderColor: colors.rule, paddingTop: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 15 }}>{item.name}{item.current ? ` · ${t("this phone")}` : ""}</Text>
+              <Body muted>{item.model ? `${item.model} · ` : ""}{t("Last seen")} {fmt(item.last_seen_at)}</Body>
+            </View>
+            {!item.current && <Pressable accessibilityRole="button" onPress={() => setUnlink(item.id)}><Text style={{ color: colors.danger, fontFamily: font.bold }}>{t("Unlink")}</Text></Pressable>}
+          </View>
+        ))}
+        {devices.loading && <Body muted>{t("Loading…")}</Body>}
+      </Card>
+
+      <Card>
+        <Label>{t("Theme")}</Label>
+        <Row>{(["system", "light", "dark"] as Mode[]).map((item) => <Choice key={item} label={t(item === "system" ? "System" : item === "light" ? "Light" : "Dark")} on={mode === item} onPress={() => setMode(item)} />)}</Row>
       </Card>
       <Card>
-        <Text style={label}>{t("Language")}</Text>
-        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {locales.map((item: Locale) => <Choice key={item} label={localeNames[item]} on={locale === item} onPress={() => setLocale(item)} />)}
-        </View>
+        <Label>{t("Language")}</Label>
+        <Row>{locales.map((item: Locale) => <Choice key={item} label={localeNames[item]} on={locale === item} onPress={() => { setLocale(item); update((before) => ({ ...before })); }} />)}</Row>
       </Card>
+
+      {alertBlock("sale", t("Sale alerts"))}
+      {alertBlock("tracking", t("Tracking alerts"))}
       <Card>
-        <Text style={label}>{t("Notifications")}</Text>
-        <Text style={{ color: colors.ink }}>{t("Sale alerts")} · {t("Tracking alerts")}</Text>
-        <Text style={{ color: colors.muted }}>{t("Coming next")}</Text>
+        <Label>{t("Alerts by shop")}</Label>
+        {shops.map((shop) => (
+          <View key={shop.id} style={{ gap: 6, borderTopWidth: 1, borderColor: colors.rule, paddingTop: 10 }}>
+            <Text style={{ color: colors.ink, fontFamily: font.bold }}>{shop.name}</Text>
+            {(["sale", "tracking"] as const).map((kind) => (
+              <View key={kind} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <Body>{kind === "sale" ? t("Sales") : t("Tracking")}</Body>
+                <Switch value={prefs.shops[shop.id]?.[kind] !== false} trackColor={{ true: colors.blue }} onValueChange={(value) => update((before) => ({ ...before, shops: { ...before.shops, [shop.id]: { ...{ sale: true, tracking: true }, ...before.shops[shop.id], [kind]: value } as Record<Kind, boolean> } }))} />
+              </View>
+            ))}
+          </View>
+        ))}
+        <Body muted>{pushState === "ok" ? t("Push alerts are on for this phone.") : pushState === "denied" ? t("Notifications are blocked. Allow them in the phone settings.") : pushState === "unavailable" ? t("Remote alerts are not active yet on this build. The tests above still work.") : ""}</Body>
+        {message ? <Body>{message}</Body> : null}
       </Card>
+
       <Card>
-        <Text style={label}>{t("Updates")}</Text>
-        <Text style={{ color: colors.ink }}>{t("Version")} {Constants.expoConfig?.version}</Text>
-        <Pressable accessibilityRole="button" disabled={update === "checking"} onPress={() => (update === "ready" ? void Updates.reloadAsync() : void check())} style={{ marginTop: 10, minHeight: 48, justifyContent: "center", alignItems: "center", backgroundColor: colors.blue }}>
-          <Text style={{ color: "#fff", fontWeight: "700" }}>{update === "ready" ? t("Restart to apply") : update === "checking" ? t("Checking…") : t("Check for an update")}</Text>
-        </Pressable>
-        {update === "none" && <Text style={{ color: colors.muted }}>{t("You are up to date.")}</Text>}
-        {update === "failed" && <Text style={{ color: colors.danger }}>{t("The update server did not answer. Try again later.")}</Text>}
+        <Label>{t("Updates")}</Label>
+        <Button label={update_ === "ready" ? t("Restart to apply") : update_ === "checking" ? t("Checking…") : t("Check for an update")} onPress={() => (update_ === "ready" ? Updates.reloadAsync() : check())} />
+        {update_ === "none" && <Body muted>{t("You are up to date.")}</Body>}
+        {update_ === "failed" && <Text style={{ color: colors.danger }}>{t("The update server did not answer. Try again later.")}</Text>}
       </Card>
-    </Screen>
+
+      <Button label={t("Sign out of this phone")} kind="quiet" onPress={() => setLeaving(true)} />
+
+      <Confirm visible={unlink !== null} title={t("Unlink this phone?")} text={t("It will stop receiving alerts and must sign in again.")} action={t("Unlink")} danger onCancel={() => setUnlink(null)} onConfirm={async () => { await api(`/api/mobile/v1/devices?id=${unlink}`, { method: "DELETE" }); setUnlink(null); await devices.refresh(); }} />
+      <Confirm visible={leaving} title={t("Sign out?")} text={t("This phone is unlinked from your account.")} action={t("Sign out")} danger onCancel={() => setLeaving(false)} onConfirm={signOut} />
+    </Page>
   );
 }
