@@ -17,7 +17,7 @@ const fr: Record<string, string> = {
   Notifications: "Notifications", Updates: "Mises à jour", "Check for an update": "Rechercher une mise à jour",
   "Test the alert": "Tester l’alerte", "New sale": "Nouvelle vente", "{count} tracking numbers ready to send": "{count} suivis prêts à envoyer",
   Shop: "Boutique", "Notification history": "Historique des notifications", "Nothing yet.": "Rien pour l’instant.",
-  Version: "Version", "Sale alerts": "Alertes de vente", "Tracking alerts": "Alertes de suivi", "Show the amount on the lock screen": "Afficher le montant sur l’écran verrouillé",
+  Version: "Version", "Restart to apply": "Relancer pour appliquer", "Checking…": "Vérification…", "You are up to date.": "Vous êtes à jour.", "The update server did not answer. Try again later.": "Le serveur de mises à jour n’a pas répondu. Réessayez plus tard.", "Sale alerts": "Alertes de vente", "Tracking alerts": "Alertes de suivi", "Show the amount on the lock screen": "Afficher le montant sur l’écran verrouillé",
 };
 const tables: Partial<Record<Locale, Record<string, string>>> = { fr };
 

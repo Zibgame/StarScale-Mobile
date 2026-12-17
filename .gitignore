@@ -43,3 +43,4 @@ yarn-error.*
 # local tooling
 .claude/
 .vscode/
+keys/
