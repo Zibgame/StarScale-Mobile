@@ -1,4 +1,5 @@
 import { Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Fluid } from "@/components/Fluid";
 import { Body, Button, Symbol } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -8,12 +9,13 @@ import { font, usePrefs } from "@/lib/prefs";
 export default function Connect() {
   const { t } = usePrefs();
   const { connect, busy, error } = useAuth();
+  const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: "#0C0E13" }}>
       <Fluid style={{ position: "absolute", left: 0, right: 0, top: 0, height: "62%" }} />
-      <View style={{ flex: 1, padding: 24, justifyContent: "space-between", paddingTop: 72 }}>
+      <View style={{ flex: 1, padding: 24, justifyContent: "space-between", paddingTop: insets.top + 56, paddingBottom: insets.bottom + 28 }}>
         <Symbol size={56} />
-        <View style={{ gap: 18, paddingBottom: 24 }}>
+        <View style={{ gap: 18 }}>
           <Text style={{ color: "#fff", fontFamily: font.bold, fontSize: 46, letterSpacing: -2, lineHeight: 48 }}>
             {t("Your shops.")}{"\n"}{t("In your pocket.")}
             <Text style={{ fontFamily: font.serif, color: "#71B9FF", fontSize: 50 }}> {t("Live.")}</Text>

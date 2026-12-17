@@ -1,10 +1,11 @@
 import { useIsFocused } from "expo-router";
-import { useRouter } from "expo-router";
-import { useMemo } from "react";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
+import { useEffect, useMemo, useRef } from "react";
+import { Text, useWindowDimensions, View } from "react-native";
+import Svg, { Path, Rect, Text as SvgText } from "react-native-svg";
 import { Fluid, type Tint } from "@/components/Fluid";
-import { Body, Button, Card, Failure, Label, Page } from "@/components/ui";
+import { Body, Card, Failure, Label, Page } from "@/components/ui";
+import { pushRegistered, testLocal } from "@/lib/alerts";
+import { readAlertPrefs, shopWants, toneFor } from "@/lib/alertPrefs";
 import { day, money } from "@/lib/i18n";
 import { font, usePrefs } from "@/lib/prefs";
 import { useShops } from "@/lib/shops";
@@ -15,28 +16,33 @@ type Orders = { orders: { order_id: number; total: string; currency: string | nu
 
 const tints: Tint[] = [[0.125, 0.278, 0.992], [0.98, 0.52, 0.06], [0.1, 0.72, 0.42]];
 
-/** Cumulative revenue across the local day, drawn from the day's own orders. */
-function Curve({ sales, width, color }: { sales: NonNullable<Today["sales"]>; width: number; color: string }) {
-  const height = 110;
+/** Revenue per hour of the local day as bars, with the running total as a line: the same reading as the site's Insights. */
+function Curve({ sales, width, color, muted }: { sales: NonNullable<Today["sales"]>; width: number; color: string; muted: string }) {
+  const height = 150;
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
-  const points = useMemo(() => {
-    const own = sales.map((sale) => ({ at: new Date(sale.at).getTime(), total: Number(sale.total) })).filter((sale) => sale.at >= midnight.getTime()).sort((a, b) => a.at - b.at);
-    let sum = 0;
-    return own.map((sale) => ({ x: (sale.at - midnight.getTime()) / 86400000, y: (sum += sale.total) }));
+  const hour = new Date().getHours();
+  const perHour = useMemo(() => {
+    const bars = Array.from({ length: 24 }, () => 0);
+    for (const sale of sales) {
+      const at = new Date(sale.at).getTime();
+      if (at >= midnight.getTime()) bars[Math.min(23, Math.floor((at - midnight.getTime()) / 3600000))]! += Number(sale.total);
+    }
+    return bars;
   }, [sales]);
-  const top = Math.max(1, ...points.map((point) => point.y));
-  const px = (x: number) => 4 + x * (width - 8);
-  const py = (y: number) => height - 12 - (y / top) * (height - 32);
-  const now = (Date.now() - midnight.getTime()) / 86400000;
-  const line = [{ x: 0, y: 0 }, ...points, { x: now, y: points.length ? points[points.length - 1]!.y : 0 }];
-  const path = line.map((point, index) => `${index ? "L" : "M"}${px(point.x).toFixed(1)} ${py(point.y).toFixed(1)}`).join(" ");
+  const top = Math.max(1, ...perHour);
+  const total = perHour.reduce((sum, value) => sum + value, 0) || 1;
+  const slot = (width - 8) / 24;
+  const base = height - 22;
+  let run = 0;
+  const line = perHour.map((value, index) => { run += value; return `${index ? "L" : "M"}${(4 + slot * (index + 0.5)).toFixed(1)} ${(base - (run / total) * (base - 14)).toFixed(1)}`; }).slice(0, hour + 1).join(" ");
   return (
     <Svg width={width} height={height}>
-      <Defs><LinearGradient id="area" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={color} stopOpacity="0.35" /><Stop offset="1" stopColor={color} stopOpacity="0" /></LinearGradient></Defs>
-      <Path d={`${path} L${px(now).toFixed(1)} ${height - 12} L${px(0)} ${height - 12} Z`} fill="url(#area)" />
-      <Path d={path} stroke={color} strokeWidth={2.5} fill="none" strokeLinejoin="round" />
-      {points.map((point, index) => <Circle key={index} cx={px(point.x)} cy={py(point.y)} r={3.5} fill={color} />)}
-      <Circle cx={px(now)} cy={py(line[line.length - 1]!.y)} r={5} fill={color} />
+      {perHour.map((value, index) => {
+        const h = Math.max(value ? 4 : 1.5, (value / top) * (base - 14));
+        return <Rect key={index} x={4 + slot * index + 1.5} y={base - h} width={slot - 3} height={h} fill={value ? color : muted} opacity={index === hour ? 1 : value ? 0.75 : 0.35} />;
+      })}
+      <Path d={line} stroke={color} strokeWidth={2} fill="none" strokeLinejoin="round" opacity={0.9} />
+      {[0, 6, 12, 18].map((h) => <SvgText key={h} x={4 + slot * h} y={height - 4} fontSize={10} fill={muted}>{`${h}h`}</SvgText>)}
     </Svg>
   );
 }
@@ -44,12 +50,29 @@ function Curve({ sales, width, color }: { sales: NonNullable<Today["sales"]>; wi
 export default function Today() {
   const { t, colors, locale } = usePrefs();
   const { shop, loading: shopsLoading, error: shopsError, reload } = useShops();
-  const router = useRouter();
   const focused = useIsFocused();
   const { width } = useWindowDimensions();
   const key = shop?.connected ? shop.id : null;
   const today = useData<Today>(key ? `/api/mobile/v1/today?shop=${key}` : null, focused ? 60_000 : 0);
   const orders = useData<Orders>(key ? `/api/mobile/v1/orders?shop=${key}` : null, focused ? 120_000 : 0);
+
+  // While the app is open it rings by itself when a new order shows up (the server push does it when the app is closed, once Firebase is set up).
+  const seen = useRef<{ shop: string; orders: number; revenue: number } | null>(null);
+  const data0 = today.data;
+  useEffect(() => {
+    const data = data0;
+    if (!data || !shop) return;
+    const now = { shop: shop.id, orders: data.orders ?? 0, revenue: Number(Object.values(data.revenue ?? {})[0] ?? 0) };
+    const before = seen.current;
+    seen.current = now;
+    if (!before || before.shop !== now.shop || now.orders <= before.orders) return;
+    void (async () => {
+      if (await pushRegistered()) return;
+      const prefs = await readAlertPrefs();
+      if (!shopWants(prefs, shop.id, "sale")) return;
+      await testLocal("sale", toneFor(prefs, shop.id, "sale"), prefs.vibrate.sale, t("New sale · {amount}", { amount: money(locale, Math.max(0, now.revenue - before.revenue), shop.currency) }), shop.name);
+    })();
+  }, [data0?.orders]);
 
   if (!shop) {
     return (
@@ -74,7 +97,7 @@ export default function Today() {
     <Page refresh={refresh}>
       <View style={{ height: heroHeight, marginHorizontal: -20, marginTop: -14 }}>
         <Fluid style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} split={0.3} tints={tints} active={focused} />
-        <View style={{ flex: 1, padding: 20, justifyContent: "space-between" }} pointerEvents="box-none">
+        <View style={{ flex: 1, padding: 20, paddingTop: 34, justifyContent: "space-between" }} pointerEvents="box-none">
           <View>
             <Text style={{ color: "#fff", fontFamily: font.serif, fontSize: 26 }}>{t("Sales today")}</Text>
             <Text style={{ color: "rgba(255,255,255,.75)", fontFamily: font.medium, fontSize: 12, letterSpacing: 1.4, textTransform: "uppercase" }}>{day(locale, new Date())}</Text>
@@ -93,13 +116,13 @@ export default function Today() {
           <View style={{ flexDirection: "row", height: heroHeight * 0.3 - 20, marginHorizontal: -20 }}>
             {[
               { n: data?.orders, label: t("Orders") },
-              { n: data?.to_ship, label: t("To ship") },
+              { n: data?.to_ship, label: t("Waiting to ship") },
               { n: data?.tracking_ready, label: t("Tracking ready") },
             ].map((item, index) => (
-              <Pressable key={index} onPress={() => index === 2 && router.push("/tool/sheets")} style={{ flex: 1, paddingHorizontal: 16, justifyContent: "center" }}>
+              <View key={index} style={{ flex: 1, paddingHorizontal: 16, justifyContent: "center" }}>
                 <Text style={{ color: "#fff", fontFamily: font.bold, fontSize: 30, letterSpacing: -1 }}>{item.n === undefined ? "—" : item.n === null ? "–" : item.n}</Text>
                 <Text style={{ color: "rgba(255,255,255,.9)", fontFamily: font.medium, fontSize: 11, letterSpacing: 1.1, textTransform: "uppercase" }} numberOfLines={1}>{item.label}</Text>
-              </Pressable>
+              </View>
             ))}
           </View>
         </View>
@@ -107,7 +130,7 @@ export default function Today() {
 
       <Card>
         <Label>{t("Today, hour by hour")}</Label>
-        {data ? <Curve sales={data.sales ?? []} width={width - 76} color={colors.blue} /> : <Body muted>{t("Loading…")}</Body>}
+        {data ? <Curve sales={data.sales ?? []} width={width - 76} color={colors.blue} muted={colors.muted} /> : <Body muted>{t("Loading…")}</Body>}
         {data && !(data.sales?.length) && <Body muted>{t("No order today")}</Body>}
       </Card>
 
@@ -134,13 +157,6 @@ export default function Today() {
         })}
       </Card>
 
-      {data?.tracking_ready ? (
-        <Card style={{ borderColor: colors.ok }}>
-          <Label>{t("Tracking ready")}</Label>
-          <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 22, letterSpacing: -0.6 }}>{t("{count} tracking numbers ready to send", { count: data.tracking_ready })}</Text>
-          <Button label={t("Review and send")} onPress={() => router.push("/tool/sheets")} />
-        </Card>
-      ) : null}
     </Page>
   );
 }

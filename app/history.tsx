@@ -12,7 +12,7 @@ export default function History() {
   const [list, setList] = useState<Entry[]>([]);
   useEffect(() => { void readHistory().then(setList); }, []);
   return (
-    <Page>
+    <Page standalone>
       <Title accent={t("alerts")}>{t("Your")}</Title>
       {list.length === 0 && <Body muted>{t("Nothing yet.")}</Body>}
       {list.map((entry) => (

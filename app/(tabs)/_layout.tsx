@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path, Rect } from "react-native-svg";
 import { TopBar } from "@/components/ui";
 import { font, usePrefs } from "@/lib/prefs";
@@ -15,11 +16,12 @@ const icon = (name: "today" | "tools" | "settings") => ({ color }: { color: unkn
 export default function TabLayout() {
   const { colors, t } = usePrefs();
   const { shop } = useShops();
+  const insets = useSafeAreaInsets();
   return (
     <>
       <TopBar />
       {/* The key gives a new shop a clean start: no screen keeps what the previous shop showed. */}
-      <Tabs key={shop?.id ?? "none"} screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.blue, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { fontFamily: font.medium, fontSize: 11 }, tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.rule, height: 64, paddingTop: 6 } }}>
+      <Tabs key={shop?.id ?? "none"} screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.blue, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { fontFamily: font.medium, fontSize: 11 }, tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.rule, height: 64 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom } }}>
         <Tabs.Screen name="index" options={{ title: t("Today"), tabBarIcon: icon("today") }} />
         <Tabs.Screen name="tools" options={{ title: t("Tools"), tabBarIcon: icon("tools") }} />
         <Tabs.Screen name="settings" options={{ title: t("Settings"), tabBarIcon: icon("settings") }} />

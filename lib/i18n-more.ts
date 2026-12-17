@@ -1,6 +1,13 @@
 // Spanish, German, Italian and Portuguese (Brazil) of the app's own texts, in that order. English is the source; a missing text shows in English.
 type Row = readonly [es: string, de: string, it: string, pt: string];
 export const more: Record<string, Row> = {
+  "Menu": ["Menú", "Menü", "Menu", "Menu"],
+  "Alerts and sounds": ["Alertas y sonidos", "Alarme und Töne", "Avvisi e suoni", "Alertas e sons"],
+  "all shops": ["todas las tiendas", "alle Shops", "tutti i negozi", "todas as lojas"],
+  "Default": ["Predeterminado", "Standard", "Predefinito", "Padrão"],
+  "A tone and vibration per alert type, and a different one for each shop.": ["Un tono y vibración por tipo de alerta, y uno distinto para cada tienda.", "Ein Ton und eine Vibration je Alarmtyp und ein anderer für jeden Shop.", "Un suono e una vibrazione per tipo di avviso, e uno diverso per ogni negozio.", "Um som e vibração por tipo de alerta, e um diferente para cada loja."],
+  "Open alerts and sounds": ["Abrir alertas y sonidos", "Alarme und Töne öffnen", "Apri avvisi e suoni", "Abrir alertas e sons"],
+  "Waiting to ship": ["Pendientes de envío", "Warten auf Versand", "In attesa di spedizione", "Aguardando envio"],
   "1 · Photo set": ["1 · Serie de fotos", "1 · Fotoserie", "1 · Serie di foto", "1 · Série de fotos"],
   "2 · Textures": ["2 · Texturas", "2 · Texturen", "2 · Texture", "2 · Texturas"],
   "3 · Cost": ["3 · Coste", "3 · Kosten", "3 · Costo", "3 · Custo"],

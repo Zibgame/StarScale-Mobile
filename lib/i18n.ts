@@ -5,6 +5,13 @@ export type Locale = (typeof locales)[number];
 export const localeNames: Record<Locale, string> = { en: "English", fr: "Français", es: "Español", de: "Deutsch", it: "Italiano", pt: "Português" };
 
 const fr: Record<string, string> = {
+ "Menu": "Menu",
+ "Alerts and sounds": "Alertes et sons",
+ "all shops": "toutes les boutiques",
+ "Default": "Par défaut",
+ "A tone and vibration per alert type, and a different one for each shop.": "Une sonnerie et une vibration par type d’alerte, et une différente pour chaque boutique.",
+ "Open alerts and sounds": "Ouvrir alertes et sons",
+ "Waiting to ship": "En attente d’envoi",
  "1 · Photo set": "1 · Série de photos",
  "2 · Textures": "2 · Textures",
  "3 · Cost": "3 · Coût",

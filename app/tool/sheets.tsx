@@ -75,7 +75,7 @@ export default function SheetSync() {
   );
 
   return (
-    <Page>
+    <Page standalone>
       <Title accent={t("Sync")}>{t("Sheet")}</Title>
       <Body muted>{shop.name}</Body>
       {error && <Failure error={error} retry={() => { setError(null); void load(); }} />}

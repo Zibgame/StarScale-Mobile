@@ -57,7 +57,7 @@ export default function CleanDrop() {
 
   const done = items.filter((item) => item.state === "done").length;
   return (
-    <Page>
+    <Page standalone>
       <Title accent={t("Drop")}>{t("Clean")}</Title>
       <Body muted>{t("Removes what identifies an image, then saves the clean copy to your gallery.")}</Body>
       <Card>

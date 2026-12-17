@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { font, usePrefs } from "@/lib/prefs";
 import { useShops } from "@/lib/shops";
@@ -88,10 +88,11 @@ export function TopBar() {
   const { shops, shop, setShop } = useShops();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState(false);
   return (
     <SafeAreaView edges={["top"]} style={{ backgroundColor: colors.bg }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingVertical: 8 }}>
-        <Symbol size={30} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t("Menu")} onPress={() => setMenu(true)} hitSlop={8}><Symbol size={30} /></Pressable>
         <Pressable accessibilityRole="button" onPress={() => shops.length > 1 && setOpen(true)} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.card, paddingHorizontal: 12, minHeight: 44 }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: shop?.connected ? colors.ok : colors.muted }} />
           <Text numberOfLines={1} style={{ flex: 1, color: colors.ink, fontFamily: font.bold, fontSize: 15 }}>{shop?.name ?? "…"}</Text>
@@ -101,6 +102,19 @@ export function TopBar() {
           <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zm-2 15a2 2 0 0 0 4 0" fill="none" stroke={colors.ink} strokeWidth={1.8} strokeLinejoin="round" /></Svg>
         </Pressable>
       </View>
+      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,.55)" }} onPress={() => setMenu(false)}>
+          <View style={{ backgroundColor: colors.card, paddingTop: 70, paddingHorizontal: 20, paddingBottom: 20, gap: 2, width: "78%", height: "100%" }}>
+            <Symbol size={40} />
+            <Label style={{ marginTop: 14, marginBottom: 6 }}>{t("Menu")}</Label>
+            {([["/", t("Today")], ["/tools", t("Tools")], ["/tool/sheets", t("Sheet Sync")], ["/tool/ai", t("AI Listings")], ["/tool/cleandrop", t("CleanDrop")], ["/alerts", t("Alerts and sounds")], ["/settings", t("Settings")]] as const).map(([href, label]) => (
+              <Pressable key={href} accessibilityRole="button" onPress={() => { setMenu(false); router.push(href as never); }} style={{ minHeight: 52, justifyContent: "center", borderTopWidth: 1, borderColor: colors.rule }}>
+                <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 18 }}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,.55)", justifyContent: "flex-end" }} onPress={() => setOpen(false)}>
           <View style={{ backgroundColor: colors.card, padding: 20, gap: 8, paddingBottom: 40 }}>
@@ -135,11 +149,12 @@ export function Confirm({ visible, title, text, action, onConfirm, onCancel, dan
   );
 }
 
-export function Page({ children, refresh, refreshing }: { children: ReactNode; refresh?: () => void; refreshing?: boolean }) {
+export function Page({ children, refresh, refreshing, standalone }: { children: ReactNode; refresh?: () => void; refreshing?: boolean; standalone?: boolean }) {
   const { colors } = usePrefs();
+  const insets = useSafeAreaInsets();
   const [pulling, setPulling] = useState(false);
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingBottom: 60, gap: 14 }} refreshControl={refresh ? <RefreshControl tintColor={colors.blue} refreshing={refreshing ?? pulling} onRefresh={() => { setPulling(true); refresh(); setTimeout(() => setPulling(false), 800); }} /> : undefined}>
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingTop: standalone ? insets.top + 16 : 20, paddingBottom: 60 + (standalone ? insets.bottom : 0), gap: 14 }} refreshControl={refresh ? <RefreshControl tintColor={colors.blue} refreshing={refreshing ?? pulling} onRefresh={() => { setPulling(true); refresh(); setTimeout(() => setPulling(false), 800); }} /> : undefined}>
       {children}
     </ScrollView>
   );

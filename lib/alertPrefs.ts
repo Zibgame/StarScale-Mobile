@@ -7,7 +7,7 @@ import { api, hasToken } from "./api";
 export const tones = ["aurora", "pulse", "glass", "drop", "beam", "system", "silent"] as const;
 export type Tone = (typeof tones)[number];
 export type Kind = "sale" | "tracking";
-export type AlertPrefs = { sounds: Record<Kind, Tone>; vibrate: Record<Kind, boolean>; shops: Record<string, Record<Kind, boolean>>; hideAmount: boolean };
+export type AlertPrefs = { sounds: Record<Kind, Tone>; vibrate: Record<Kind, boolean>; shops: Record<string, Partial<Record<Kind, boolean>> & { tones?: Partial<Record<Kind, Tone>> }>; hideAmount: boolean };
 export const defaults: AlertPrefs = { sounds: { sale: "aurora", tracking: "pulse" }, vibrate: { sale: true, tracking: true }, shops: {}, hideAmount: false };
 
 let cached: AlertPrefs | null = null;
@@ -38,4 +38,5 @@ export function useAlertPrefs(lang: string) {
   return { prefs, update };
 }
 
+export const toneFor = (prefs: AlertPrefs, shop: string | undefined, kind: Kind): Tone => (shop && prefs.shops[shop]?.tones?.[kind]) || prefs.sounds[kind];
 export const shopWants = (prefs: AlertPrefs, shop: string, kind: Kind) => prefs.shops[shop]?.[kind] !== false;

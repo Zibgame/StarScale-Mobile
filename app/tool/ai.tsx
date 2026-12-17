@@ -83,7 +83,7 @@ export default function AiListings() {
   }
 
   return (
-    <Page refresh={() => void state.refresh()}>
+    <Page standalone refresh={() => void state.refresh()}>
       <Title accent={t("Listings")}>{t("AI")}</Title>
       <Body muted>{shop?.name}</Body>
       {state.error && !data && <Failure error={state.error} retry={() => void state.refresh()} />}

@@ -46,6 +46,8 @@ export function preview(tone: Tone, vibrate: boolean) {
   setTimeout(() => player.remove(), 3000);
 }
 
+export const pushRegistered = async () => (await AsyncStorage.getItem("push-registered")) === "1";
+
 export type Entry = { id: string; kind: Kind | "test"; title: string; body: string; at: number };
 const HISTORY = "alert-history";
 export const readHistory = async (): Promise<Entry[]> => JSON.parse((await AsyncStorage.getItem(HISTORY)) ?? "[]") as Entry[];
@@ -73,6 +75,7 @@ export async function enablePush(): Promise<"ok" | "denied" | "unavailable"> {
   try {
     const token = await Notifications.getDevicePushTokenAsync();
     await api("/api/mobile/v1/device", { method: "PUT", body: { push_token: String(token.data) } });
+    await AsyncStorage.setItem("push-registered", "1");
     return "ok";
   } catch {
     return "unavailable";
