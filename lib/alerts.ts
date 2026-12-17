@@ -5,10 +5,12 @@ import { createAudioPlayer } from "expo-audio";
 import * as Device from "expo-device";
 import * as DocumentPicker from "expo-document-picker";
 import { requireOptionalNativeModule } from "expo";
+import * as FileSystem from "expo-file-system";
 import * as Haptics from "expo-haptics";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
-import { api, hasToken } from "./api";
+import { api, authHeader, hasToken } from "./api";
+import { API } from "./config";
 import { tones, type CustomTone, type Kind, type Tone } from "./alertPrefs";
 
 export const toneFiles: Record<Exclude<Tone, "system" | "silent" | "custom">, number> = {
@@ -21,7 +23,7 @@ export const toneFiles: Record<Exclude<Tone, "system" | "silent" | "custom">, nu
 };
 
 export const channelId = (kind: Kind, tone: Tone, vibrate: boolean, custom?: CustomTone) => {
-  const sound = tone === "custom" ? (custom ? `custom-${custom.id}` : "aurora") : tone;
+  const sound = tone === "custom" || tone.startsWith("srv:") ? (custom ? `custom-${custom.id}` : "aurora") : tone;
   return `${kind}-${sound}-${vibrate ? "v" : "q"}`;
 };
 
@@ -38,6 +40,15 @@ export async function importTone(): Promise<CustomTone | null> {
   const extension = file?.name.split(".").at(-1)?.toLowerCase();
   if (!file || !extension || (file.size ?? 0) > 10 * 1024 * 1024) throw new Error("Invalid audio file");
   return { ...(await customSounds.installSoundAsync(file.uri, extension)), name: file.name };
+}
+
+/** A tone from the control room's catalogue: downloaded once, then installed like a custom sound so the phone can use it on a channel. */
+export async function installServerTone(serverId: string, ext: string, version: number, name: string): Promise<(CustomTone & { version: number }) | null> {
+  if (!customSounds) return null;
+  const file = new FileSystem.File(FileSystem.Paths.cache, `tone-${serverId}.${ext}`);
+  if (file.exists) file.delete();
+  const downloaded = await FileSystem.File.downloadFileAsync(`${API}/api/mobile/v1/tones?id=${serverId}`, file, { headers: authHeader() });
+  return { ...(await customSounds.installSoundAsync(downloaded.uri, ext)), name, version };
 }
 
 export async function createChannels() {
@@ -62,7 +73,7 @@ export async function createChannels() {
 export function preview(tone: Tone, vibrate: boolean, custom?: CustomTone) {
   if (vibrate) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   if (tone === "silent" || tone === "system") return;
-  const source = tone === "custom" ? custom?.uri : toneFiles[tone];
+  const source = tone === "custom" || tone.startsWith("srv:") ? custom?.uri : toneFiles[tone as keyof typeof toneFiles];
   if (!source) return;
   const player = createAudioPlayer(source);
   player.play();
