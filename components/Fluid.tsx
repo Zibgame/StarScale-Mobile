@@ -3,7 +3,7 @@
 // The lower band is cut into three counters, each its own patch of the fluid in a fully assumed colour, like the site's AutoShip counters.
 import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
 import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, AppState, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, AppState, PixelRatio, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 const vertex = `attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 const fragment = `
@@ -15,6 +15,7 @@ uniform float u_columns;
 uniform vec3 u_t0;
 uniform vec3 u_t1;
 uniform vec3 u_t2;
+uniform float u_dpr;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -47,7 +48,7 @@ void main() {
   // A fine rule between the counters keeps the grid orthogonal.
   float rule = counters * step(abs(fract(uv.x * u_columns) - 0.0), 0.004 * u_columns);
   color = mix(color, vec3(0.04, 0.05, 0.08), rule * 0.55);
-  color += (hash(floor(gl_FragCoord.xy) + 7.0) - 0.5) * 0.11;
+  color += (hash(floor(gl_FragCoord.xy / u_dpr) + 7.0) - 0.5) * 0.11;
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
 }`;
 
@@ -103,6 +104,7 @@ export function Fluid({ style, split = 0, tints = [], active = true }: Props) {
         gl.uniform2f(uniform("u_resolution"), gl.drawingBufferWidth, gl.drawingBufferHeight);
         gl.uniform1f(uniform("u_time"), live.current.still ? 6 : (Date.now() - begin) / 1000 + 6);
         gl.uniform1f(uniform("u_split"), cut);
+        gl.uniform1f(uniform("u_dpr"), Math.max(1, PixelRatio.get()));
         gl.uniform1f(uniform("u_columns"), colors.length);
         ["u_t0", "u_t1", "u_t2"].forEach((name, index) => { const c = colors[index] ?? [0.125, 0.278, 0.992]; gl.uniform3f(uniform(name), c[0], c[1], c[2]); });
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

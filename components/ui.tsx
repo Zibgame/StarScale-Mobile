@@ -154,9 +154,12 @@ export function Page({ children, refresh, refreshing, standalone }: { children: 
   const insets = useSafeAreaInsets();
   const [pulling, setPulling] = useState(false);
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingTop: standalone ? insets.top + 16 : 20, paddingBottom: 60 + (standalone ? insets.bottom : 0), gap: 14 }} refreshControl={refresh ? <RefreshControl tintColor={colors.blue} refreshing={refreshing ?? pulling} onRefresh={() => { setPulling(true); refresh(); setTimeout(() => setPulling(false), 800); }} /> : undefined}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    {standalone && <TopBar />}
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingTop: 20, paddingBottom: 60 + (standalone ? insets.bottom : 0), gap: 14 }} refreshControl={refresh ? <RefreshControl tintColor={colors.blue} refreshing={refreshing ?? pulling} onRefresh={() => { setPulling(true); refresh(); setTimeout(() => setPulling(false), 800); }} /> : undefined}>
       {children}
     </ScrollView>
+    </View>
   );
 }
 

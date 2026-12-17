@@ -15,6 +15,7 @@ export default function Alerts() {
   const { prefs, update } = useAlertPrefs(locale);
   const [push, setPush] = useState<"unknown" | "ok" | "denied" | "unavailable">("unknown");
   const [message, setMessage] = useState("");
+  const [scope, setScope] = useState<string>("all");
   useEffect(() => { void enablePush().then(setPush); }, []);
   const choices: readonly Tone[] = canImportTone && prefs.customTone ? [...tones, "custom"] : tones;
   const name = (tone: Tone) => ({ kaching: "Ka-ching", aurora: "Aurora", pulse: "Pulse", glass: "Glass", drop: "Drop", beam: "Beam", system: t("System sound"), silent: t("Silent"), custom: t("Custom sound") })[tone];
@@ -44,7 +45,16 @@ export default function Alerts() {
         </View>
       </Card>}
 
-      {kinds.map(({ kind, title }) => (
+      <Card>
+        <Label>{t("Settings for")}</Label>
+        <Row>
+          <Choice label={t("All shops")} on={scope === "all"} onPress={() => setScope("all")} />
+          {shops.map((shop) => <Choice key={shop.id} label={shop.name} on={scope === shop.id} onPress={() => setScope(shop.id)} />)}
+        </Row>
+        <Body muted>{scope === "all" ? t("The default for every shop.") : t("Only for this shop. It overrides the default.")}</Body>
+      </Card>
+
+      {scope === "all" && kinds.map(({ kind, title }) => (
         <Card key={kind}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Label style={{ flex: 1 }}>{title} · {t("all shops")}</Label>
@@ -64,8 +74,7 @@ export default function Alerts() {
       ))}
       {message ? <Body>{message}</Body> : null}
 
-      <Label style={{ marginTop: 8 }}>{t("Alerts by shop")}</Label>
-      {shops.map((shop) => (
+      {shops.filter((shop) => shop.id === scope).map((shop) => (
         <Card key={shop.id}>
           <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 18 }}>{shop.name}</Text>
           {kinds.map(({ kind, title }) => {

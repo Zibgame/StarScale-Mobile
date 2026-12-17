@@ -53,7 +53,7 @@ export default function Today() {
   const focused = useIsFocused();
   const { width } = useWindowDimensions();
   const key = shop?.connected ? shop.id : null;
-  const today = useData<Today>(key ? `/api/mobile/v1/today?shop=${key}` : null, focused ? 60_000 : 0);
+  const today = useData<Today>(key ? `/api/mobile/v1/today?shop=${key}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}` : null, focused ? 60_000 : 0);
   const tracking = useData<{ tracking_ready: number | null }>(key ? `/api/mobile/v1/tracking?shop=${key}` : null, focused ? 180_000 : 0);
   const orders = useData<Orders>(key ? `/api/mobile/v1/orders?shop=${key}` : null, focused ? 120_000 : 0);
 
