@@ -5,6 +5,8 @@ export type Locale = (typeof locales)[number];
 export const localeNames: Record<Locale, string> = { en: "English", fr: "Français", es: "Español", de: "Deutsch", it: "Italiano", pt: "Português" };
 
 const fr: Record<string, string> = {
+ "These alerts are off.": "Ces alertes sont désactivées.",
+ "Test sent. It arrives in a second. No sound? Check that Do Not Disturb and silent mode are off.": "Test envoyé. Il arrive dans une seconde. Pas de son ? Vérifiez que « Ne pas déranger » et le mode silencieux sont désactivés.",
  "Menu": "Menu",
  "Alerts and sounds": "Alertes et sons",
  "all shops": "toutes les boutiques",

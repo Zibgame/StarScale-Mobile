@@ -46,7 +46,7 @@
         {
           "color": "#2047FD",
           "sounds": [
-            "./assets/sounds/aurora.wav",
+            "./assets/sounds/kaching.wav","./assets/sounds/aurora.wav",
             "./assets/sounds/pulse.wav",
             "./assets/sounds/glass.wav",
             "./assets/sounds/drop.wav",

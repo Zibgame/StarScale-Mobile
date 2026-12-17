@@ -1,6 +1,8 @@
 // Spanish, German, Italian and Portuguese (Brazil) of the app's own texts, in that order. English is the source; a missing text shows in English.
 type Row = readonly [es: string, de: string, it: string, pt: string];
 export const more: Record<string, Row> = {
+  "These alerts are off.": ["Estas alertas están desactivadas.", "Diese Alarme sind aus.", "Questi avvisi sono disattivati.", "Esses alertas estão desativados."],
+  "Test sent. It arrives in a second. No sound? Check that Do Not Disturb and silent mode are off.": ["Prueba enviada. Llega en un segundo. ¿Sin sonido? Comprueba que «No molestar» y el modo silencio estén desactivados.", "Test gesendet. Er kommt in einer Sekunde an. Kein Ton? Prüfe, ob „Nicht stören“ und der Stummmodus aus sind.", "Test inviato. Arriva tra un secondo. Nessun suono? Controlla che «Non disturbare» e la modalità silenziosa siano disattivati.", "Teste enviado. Chega em um segundo. Sem som? Verifique se «Não perturbe» e o modo silencioso estão desativados."],
   "Menu": ["Menú", "Menü", "Menu", "Menu"],
   "Alerts and sounds": ["Alertas y sonidos", "Alarme und Töne", "Avvisi e suoni", "Alertas e sons"],
   "all shops": ["todas las tiendas", "alle Shops", "tutti i negozi", "todas as lojas"],

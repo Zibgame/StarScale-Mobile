@@ -16,7 +16,7 @@ export default function Alerts() {
   const [push, setPush] = useState<"unknown" | "ok" | "denied" | "unavailable">("unknown");
   const [message, setMessage] = useState("");
   useEffect(() => { void enablePush().then(setPush); }, []);
-  const name = (tone: Tone) => ({ aurora: "Aurora", pulse: "Pulse", glass: "Glass", drop: "Drop", beam: "Beam", system: t("System sound"), silent: t("Silent") })[tone];
+  const name = (tone: Tone) => ({ kaching: "Ka-ching", aurora: "Aurora", pulse: "Pulse", glass: "Glass", drop: "Drop", beam: "Beam", system: t("System sound"), silent: t("Silent") })[tone];
   const kinds: { kind: Kind; title: string }[] = [{ kind: "sale", title: t("Sale alerts") }, { kind: "tracking", title: t("Tracking alerts") }];
 
   return (
@@ -26,16 +26,20 @@ export default function Alerts() {
 
       {kinds.map(({ kind, title }) => (
         <Card key={kind}>
-          <Label>{title} · {t("all shops")}</Label>
-          <Row>{tones.map((tone) => <Choice key={tone} label={name(tone)} on={prefs.sounds[kind] === tone} onPress={() => { update((before) => ({ ...before, sounds: { ...before.sounds, [kind]: tone } })); preview(tone, prefs.vibrate[kind]); }} />)}</Row>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Label style={{ flex: 1 }}>{title} · {t("all shops")}</Label>
+            <Switch value={prefs.enabled[kind]} onValueChange={(value) => update((before) => ({ ...before, enabled: { ...before.enabled, [kind]: value } }))} trackColor={{ true: colors.blue }} />
+          </View>
+          {!prefs.enabled[kind] && <Body muted>{t("These alerts are off.")}</Body>}
+          {prefs.enabled[kind] && <><Row>{tones.map((tone) => <Choice key={tone} label={name(tone)} on={prefs.sounds[kind] === tone} onPress={() => { update((before) => ({ ...before, sounds: { ...before.sounds, [kind]: tone } })); preview(tone, prefs.vibrate[kind]); }} />)}</Row>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
             <Body>{t("Vibration")}</Body>
             <Switch value={prefs.vibrate[kind]} onValueChange={(value) => update((before) => ({ ...before, vibrate: { ...before.vibrate, [kind]: value } }))} trackColor={{ true: colors.blue }} />
           </View>
           <Button label={t("Test this alert")} kind="quiet" onPress={async () => {
             const ok = await testLocal(kind, prefs.sounds[kind], prefs.vibrate[kind], kind === "sale" ? t("New sale · {amount}", { amount: "€32.90" }) : t("{count} tracking numbers ready to send", { count: 3 }), t("Test alert: nothing was sent."));
-            setMessage(ok ? t("Test sent. It arrives in a second.") : t("Allow notifications for StarScale in the phone settings."));
-          }} />
+            setMessage(ok ? t("Test sent. It arrives in a second. No sound? Check that Do Not Disturb and silent mode are off.") : t("Allow notifications for StarScale in the phone settings."));
+          }} /></>}
         </Card>
       ))}
       {message ? <Body>{message}</Body> : null}

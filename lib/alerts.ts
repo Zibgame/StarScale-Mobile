@@ -10,6 +10,7 @@ import { api, hasToken } from "./api";
 import { tones, type Kind, type Tone } from "./alertPrefs";
 
 export const toneFiles: Record<Exclude<Tone, "system" | "silent">, number> = {
+  kaching: require("../assets/sounds/kaching.wav"),
   aurora: require("../assets/sounds/aurora.wav"),
   pulse: require("../assets/sounds/pulse.wav"),
   glass: require("../assets/sounds/glass.wav"),
