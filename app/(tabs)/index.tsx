@@ -116,7 +116,7 @@ export default function Today() {
           <View style={{ flexDirection: "row", height: heroHeight * 0.3 - 20, marginHorizontal: -20 }}>
             {[
               { n: data?.orders, label: t("Orders") },
-              { n: data?.to_ship, label: t("Waiting to ship") },
+              { n: data?.to_ship, label: t("To ship") },
               { n: data?.tracking_ready, label: t("Tracking ready") },
             ].map((item, index) => (
               <View key={index} style={{ flex: 1, paddingHorizontal: 16, justifyContent: "center" }}>
