@@ -5,9 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import { api, hasToken } from "./api";
 
 export const tones = ["kaching", "aurora", "pulse", "glass", "drop", "beam", "system", "silent"] as const;
-export type Tone = (typeof tones)[number];
+export type Tone = (typeof tones)[number] | "custom";
+export type CustomTone = { id: string; uri: string; name: string };
 export type Kind = "sale" | "tracking";
-export type AlertPrefs = { enabled: Record<Kind, boolean>; sounds: Record<Kind, Tone>; vibrate: Record<Kind, boolean>; shops: Record<string, Partial<Record<Kind, boolean>> & { tones?: Partial<Record<Kind, Tone>> }>; hideAmount: boolean };
+export type AlertPrefs = { enabled: Record<Kind, boolean>; sounds: Record<Kind, Tone>; vibrate: Record<Kind, boolean>; shops: Record<string, Partial<Record<Kind, boolean>> & { tones?: Partial<Record<Kind, Tone>> }>; hideAmount: boolean; customTone?: CustomTone };
 export const defaults: AlertPrefs = { enabled: { sale: true, tracking: true }, sounds: { sale: "kaching", tracking: "pulse" }, vibrate: { sale: true, tracking: true }, shops: {}, hideAmount: false };
 
 let cached: AlertPrefs | null = null;
@@ -20,7 +21,7 @@ export async function readAlertPrefs(): Promise<AlertPrefs> {
 
 export async function syncAlertPrefs(prefs: AlertPrefs, lang: string) {
   if (!hasToken()) return;
-  await api("/api/mobile/v1/device", { method: "PUT", body: { prefs: { shops: prefs.shops, lang, sounds: prefs.sounds, vibrate: prefs.vibrate, enabled: prefs.enabled } } }).catch(() => undefined);
+  await api("/api/mobile/v1/device", { method: "PUT", body: { prefs: { shops: prefs.shops, lang, sounds: prefs.sounds, vibrate: prefs.vibrate, enabled: prefs.enabled, customToneId: prefs.customTone?.id } } }).catch(() => undefined);
 }
 
 export function useAlertPrefs(lang: string) {

@@ -3,13 +3,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createAudioPlayer } from "expo-audio";
 import * as Device from "expo-device";
+import * as DocumentPicker from "expo-document-picker";
+import { requireOptionalNativeModule } from "expo";
 import * as Haptics from "expo-haptics";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { api, hasToken } from "./api";
-import { tones, type Kind, type Tone } from "./alertPrefs";
+import { tones, type CustomTone, type Kind, type Tone } from "./alertPrefs";
 
-export const toneFiles: Record<Exclude<Tone, "system" | "silent">, number> = {
+export const toneFiles: Record<Exclude<Tone, "system" | "silent" | "custom">, number> = {
   kaching: require("../assets/sounds/kaching.wav"),
   aurora: require("../assets/sounds/aurora.wav"),
   pulse: require("../assets/sounds/pulse.wav"),
@@ -18,7 +20,25 @@ export const toneFiles: Record<Exclude<Tone, "system" | "silent">, number> = {
   beam: require("../assets/sounds/beam.wav"),
 };
 
-export const channelId = (kind: Kind, tone: Tone, vibrate: boolean) => `${kind}-${tone}-${vibrate ? "v" : "q"}`;
+export const channelId = (kind: Kind, tone: Tone, vibrate: boolean, custom?: CustomTone) => {
+  const sound = tone === "custom" ? (custom ? `custom-${custom.id}` : "aurora") : tone;
+  return `${kind}-${sound}-${vibrate ? "v" : "q"}`;
+};
+
+const customSounds = Platform.OS === "android" && Number(Platform.Version) >= 29
+  ? requireOptionalNativeModule<{ installSoundAsync: (uri: string, extension: string) => Promise<{ id: string; uri: string }> }>("StarScaleAlertSounds")
+  : null;
+export const canImportTone = Boolean(customSounds);
+
+export async function importTone(): Promise<CustomTone | null> {
+  if (!customSounds) return null;
+  const result = await DocumentPicker.getDocumentAsync({ type: "audio/*", copyToCacheDirectory: true });
+  if (result.canceled) return null;
+  const file = result.assets[0];
+  const extension = file?.name.split(".").at(-1)?.toLowerCase();
+  if (!file || !extension || (file.size ?? 0) > 10 * 1024 * 1024) throw new Error("Invalid audio file");
+  return { ...(await customSounds.installSoundAsync(file.uri, extension)), name: file.name };
+}
 
 export async function createChannels() {
   if (Platform.OS !== "android") return;
@@ -39,10 +59,12 @@ export async function createChannels() {
 }
 
 /** Plays the tone in the app so the person can hear it before choosing. */
-export function preview(tone: Tone, vibrate: boolean) {
+export function preview(tone: Tone, vibrate: boolean, custom?: CustomTone) {
   if (vibrate) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   if (tone === "silent" || tone === "system") return;
-  const player = createAudioPlayer(toneFiles[tone]);
+  const source = tone === "custom" ? custom?.uri : toneFiles[tone];
+  if (!source) return;
+  const player = createAudioPlayer(source);
   player.play();
   setTimeout(() => player.remove(), 3000);
 }
@@ -84,9 +106,9 @@ export async function enablePush(): Promise<"ok" | "denied" | "unavailable"> {
 }
 
 /** A local alert: it proves the tone, the channel and the permission on this phone, whatever the server can send. */
-export async function testLocal(kind: Kind, tone: Tone, vibrate: boolean, title: string, body: string) {
+export async function testLocal(kind: Kind, tone: Tone, vibrate: boolean, title: string, body: string, custom?: CustomTone) {
   const asked = await Notifications.requestPermissionsAsync();
   if (!asked.granted) return false;
-  await Notifications.scheduleNotificationAsync({ content: { title, body, data: { kind }, sound: tone !== "silent" }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: channelId(kind, tone, vibrate) } });
+  await Notifications.scheduleNotificationAsync({ content: { title, body, data: { kind }, sound: tone !== "silent" }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: channelId(kind, tone, vibrate, custom) } });
   return true;
 }

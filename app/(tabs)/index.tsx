@@ -70,7 +70,7 @@ export default function Today() {
       if (await pushRegistered()) return;
       const prefs = await readAlertPrefs();
       if (!shopWants(prefs, shop.id, "sale")) return;
-      await testLocal("sale", toneFor(prefs, shop.id, "sale"), prefs.vibrate.sale, t("New sale · {amount}", { amount: money(locale, Math.max(0, now.revenue - before.revenue), shop.currency) }), shop.name);
+      await testLocal("sale", toneFor(prefs, shop.id, "sale"), prefs.vibrate.sale, t("New sale · {amount}", { amount: money(locale, Math.max(0, now.revenue - before.revenue), shop.currency) }), shop.name, prefs.customTone);
     })();
   }, [data0?.orders]);
 

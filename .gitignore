@@ -44,3 +44,7 @@ yarn-error.*
 .claude/
 .vscode/
 keys/
+
+# Local Gradle output
+modules/**/android/build/
+modules/**/android/.cxx/

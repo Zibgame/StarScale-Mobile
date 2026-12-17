@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Switch, Text, View } from "react-native";
 import { Body, Button, Card, Choice, Label, Page, Row, Title } from "@/components/ui";
-import { enablePush, preview, testLocal } from "@/lib/alerts";
+import { canImportTone, enablePush, importTone, preview, testLocal } from "@/lib/alerts";
 import { tones, useAlertPrefs, type Kind, type Tone } from "@/lib/alertPrefs";
 import { font, usePrefs } from "@/lib/prefs";
 import { useShops } from "@/lib/shops";
@@ -16,7 +16,8 @@ export default function Alerts() {
   const [push, setPush] = useState<"unknown" | "ok" | "denied" | "unavailable">("unknown");
   const [message, setMessage] = useState("");
   useEffect(() => { void enablePush().then(setPush); }, []);
-  const name = (tone: Tone) => ({ kaching: "Ka-ching", aurora: "Aurora", pulse: "Pulse", glass: "Glass", drop: "Drop", beam: "Beam", system: t("System sound"), silent: t("Silent") })[tone];
+  const choices: readonly Tone[] = canImportTone && prefs.customTone ? [...tones, "custom"] : tones;
+  const name = (tone: Tone) => ({ kaching: "Ka-ching", aurora: "Aurora", pulse: "Pulse", glass: "Glass", drop: "Drop", beam: "Beam", system: t("System sound"), silent: t("Silent"), custom: t("Custom sound") })[tone];
   const kinds: { kind: Kind; title: string }[] = [{ kind: "sale", title: t("Sale alerts") }, { kind: "tracking", title: t("Tracking alerts") }];
 
   return (
@@ -24,20 +25,39 @@ export default function Alerts() {
       <Title accent={t("alerts")}>{t("Your")}</Title>
       <Body muted>{push === "ok" ? t("Push alerts are on for this phone.") : push === "denied" ? t("Notifications are blocked. Allow them in the phone settings.") : push === "unavailable" ? t("Remote alerts are not active yet on this build. The tests above still work.") : ""}</Body>
 
+      {canImportTone && <Card>
+        <Label>{t("Custom sound")}</Label>
+        {prefs.customTone ? <Text numberOfLines={1} style={{ color: colors.ink, fontFamily: font.bold }}>{prefs.customTone.name}</Text> : <Body muted>{t("Add a sound from your files, then choose it for an alert.")}</Body>}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <View style={{ flex: 1, minWidth: 140 }}>
+            <Button label={t(prefs.customTone ? "Replace sound file" : "Choose sound file")} kind="quiet" onPress={async () => {
+              setMessage("");
+              try {
+                const customTone = await importTone();
+                if (customTone) update((before) => ({ ...before, customTone }));
+              } catch {
+                setMessage(t("Choose an audio file under 10 MB and 30 seconds."));
+              }
+            }} />
+          </View>
+          {prefs.customTone && <Button label={t("Listen")} kind="quiet" onPress={() => preview("custom", false, prefs.customTone)} />}
+        </View>
+      </Card>}
+
       {kinds.map(({ kind, title }) => (
         <Card key={kind}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Label style={{ flex: 1 }}>{title} · {t("all shops")}</Label>
-            <Switch value={prefs.enabled[kind]} onValueChange={(value) => update((before) => ({ ...before, enabled: { ...before.enabled, [kind]: value } }))} trackColor={{ true: colors.blue }} />
+            <AlertSwitch label={title} value={prefs.enabled[kind]} onChange={(value) => update((before) => ({ ...before, enabled: { ...before.enabled, [kind]: value } }))} />
           </View>
           {!prefs.enabled[kind] && <Body muted>{t("These alerts are off.")}</Body>}
-          {prefs.enabled[kind] && <><Row>{tones.map((tone) => <Choice key={tone} label={name(tone)} on={prefs.sounds[kind] === tone} onPress={() => { update((before) => ({ ...before, sounds: { ...before.sounds, [kind]: tone } })); preview(tone, prefs.vibrate[kind]); }} />)}</Row>
+          {prefs.enabled[kind] && <><Row>{choices.map((tone) => <Choice key={tone} label={name(tone)} on={prefs.sounds[kind] === tone} onPress={() => { update((before) => ({ ...before, sounds: { ...before.sounds, [kind]: tone } })); preview(tone, prefs.vibrate[kind], prefs.customTone); }} />)}</Row>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
             <Body>{t("Vibration")}</Body>
-            <Switch value={prefs.vibrate[kind]} onValueChange={(value) => update((before) => ({ ...before, vibrate: { ...before.vibrate, [kind]: value } }))} trackColor={{ true: colors.blue }} />
+            <AlertSwitch label={t("Vibration")} value={prefs.vibrate[kind]} onChange={(value) => update((before) => ({ ...before, vibrate: { ...before.vibrate, [kind]: value } }))} />
           </View>
           <Button label={t("Test this alert")} kind="quiet" onPress={async () => {
-            const ok = await testLocal(kind, prefs.sounds[kind], prefs.vibrate[kind], kind === "sale" ? t("New sale · {amount}", { amount: "€32.90" }) : t("{count} tracking numbers ready to send", { count: 3 }), t("Test alert: nothing was sent."));
+            const ok = await testLocal(kind, prefs.sounds[kind], prefs.vibrate[kind], kind === "sale" ? t("New sale · {amount}", { amount: "€32.90" }) : t("{count} tracking numbers ready to send", { count: 3 }), t("Test alert: nothing was sent."), prefs.customTone);
             setMessage(ok ? t("Test sent. It arrives in a second. No sound? Check that Do Not Disturb and silent mode are off.") : t("Allow notifications for StarScale in the phone settings."));
           }} /></>}
         </Card>
@@ -57,12 +77,12 @@ export default function Alerts() {
               <View key={kind} style={{ gap: 8, borderTopWidth: 1, borderColor: colors.rule, paddingTop: 10 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                   <Body>{title}</Body>
-                  <Switch value={on} trackColor={{ true: colors.blue }} onValueChange={(value) => set({ [kind]: value })} />
+                  <AlertSwitch label={`${shop.name} · ${title}`} value={on} onChange={(value) => set({ [kind]: value })} />
                 </View>
                 {on && (
                   <Row>
                     <Choice label={t("Default")} on={!tone} onPress={() => set({ tones: { ...own?.tones, [kind]: undefined } })} />
-                    {tones.map((item) => <Choice key={item} label={name(item)} on={tone === item} onPress={() => { set({ tones: { ...own?.tones, [kind]: item } }); preview(item, prefs.vibrate[kind]); }} />)}
+                    {choices.map((item) => <Choice key={item} label={name(item)} on={tone === item} onPress={() => { set({ tones: { ...own?.tones, [kind]: item } }); preview(item, prefs.vibrate[kind], prefs.customTone); }} />)}
                   </Row>
                 )}
               </View>
@@ -73,4 +93,9 @@ export default function Alerts() {
       <Button label={t("Back")} kind="quiet" onPress={() => router.back()} />
     </Page>
   );
+}
+
+function AlertSwitch({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
+  const { colors } = usePrefs();
+  return <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ false: colors.rule, true: colors.blue }} thumbColor={value ? "#F3F1EB" : colors.muted} ios_backgroundColor={colors.rule} style={{ minHeight: 44 }} />;
 }

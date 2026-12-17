@@ -5,6 +5,12 @@ export type Locale = (typeof locales)[number];
 export const localeNames: Record<Locale, string> = { en: "English", fr: "Français", es: "Español", de: "Deutsch", it: "Italiano", pt: "Português" };
 
 const fr: Record<string, string> = {
+ "Custom sound": "Son personnalisé",
+ "Add a sound from your files, then choose it for an alert.": "Ajoutez un fichier audio, puis choisissez-le pour une alerte.",
+ "Choose sound file": "Choisir un fichier audio",
+ "Replace sound file": "Remplacer le fichier audio",
+ "Listen": "Écouter",
+ "Choose an audio file under 10 MB and 30 seconds.": "Choisissez un fichier audio de moins de 10 Mo et de 30 secondes.",
  "These alerts are off.": "Ces alertes sont désactivées.",
  "Test sent. It arrives in a second. No sound? Check that Do Not Disturb and silent mode are off.": "Test envoyé. Il arrive dans une seconde. Pas de son ? Vérifiez que « Ne pas déranger » et le mode silencieux sont désactivés.",
  "Menu": "Menu",
