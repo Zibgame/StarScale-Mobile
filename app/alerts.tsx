@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Switch, Text, View } from "react-native";
 import { Body, Button, Card, Choice, Label, Page, Row, Title } from "@/components/ui";
-import { canImportTone, enablePush, importTone, installServerTone, preview, testLocal } from "@/lib/alerts";
+import { canImportTone, channelReport, enablePush, importTone, installServerTone, preview, testLocal } from "@/lib/alerts";
 import { useData } from "@/lib/useData";
 import { customFor, tones, useAlertPrefs, type Kind, type Tone } from "@/lib/alertPrefs";
 import { font, usePrefs } from "@/lib/prefs";
@@ -17,7 +17,9 @@ export default function Alerts() {
   const [push, setPush] = useState<"unknown" | "ok" | "denied" | "unavailable">("unknown");
   const [message, setMessage] = useState("");
   const [scope, setScope] = useState<string>("all");
+  const [report, setReport] = useState("");
   useEffect(() => { void enablePush().then(setPush); }, []);
+  useEffect(() => { void channelReport("sale", prefs.sounds.sale, prefs.vibrate.sale, customFor(prefs, prefs.sounds.sale)).then(setReport); }, [prefs.sounds.sale, prefs.vibrate.sale]);
   const catalog = useData<{ tones: { id: string; name: string; key: string | null; ext: string | null; version: number }[] }>("/api/mobile/v1/tones");
   const builtInNames: Record<string, string> = { kaching: "Ka-ching", aurora: "Aurora", pulse: "Pulse", glass: "Glass", drop: "Drop", beam: "Beam" };
   // The list comes from the control room (names, additions, removals); the built-in list only stands in while it cannot be read.
@@ -58,6 +60,8 @@ export default function Alerts() {
     <Page standalone>
       <Title accent={t("alerts")}>{t("Your")}</Title>
       <Body muted>{push === "ok" ? t("Push alerts are on for this phone.") : push === "denied" ? t("Notifications are blocked. Allow them in the phone settings.") : push === "unavailable" ? t("Remote alerts are not active yet on this build. The tests above still work.") : ""}</Body>
+
+      {report ? <Body muted>{t("Phone check")}: {report}</Body> : null}
 
       {canImportTone && <Card>
         <Label>{t("Custom sound")}</Label>

@@ -24,8 +24,12 @@ export const toneFiles: Record<Exclude<Tone, "system" | "silent" | "custom">, nu
 
 export const channelId = (kind: Kind, tone: Tone, vibrate: boolean, custom?: CustomTone) => {
   const sound = tone === "custom" || tone.startsWith("srv:") ? (custom ? `custom-${custom.id}` : "aurora") : tone;
-  return `${kind}-${sound}-${vibrate ? "v" : "q"}`;
+  const base = `${kind}-${sound}-${vibrate ? "v" : "q"}`;
+  // Android never changes a channel after it was created, so a channel that once came out without its sound stays mute for ever.
+  // Built-in tones live on revision 2 channels; custom ones are created, with their own id, by the native module.
+  return sound.startsWith("custom-") ? base : `${base}-${CHANNEL_REV}`;
 };
+const CHANNEL_REV = "r2";
 
 const customSounds = Platform.OS === "android" && Number(Platform.Version) >= 29
   ? requireOptionalNativeModule<{ installSoundAsync: (uri: string, extension: string) => Promise<{ id: string; uri: string }> }>("StarScaleAlertSounds")
@@ -56,17 +60,31 @@ export async function createChannels() {
   for (const kind of ["sale", "tracking"] as const) {
     for (const tone of tones) {
       for (const vibrate of [true, false]) {
+        // The channels of earlier versions are removed so none of them can answer with a wrong sound.
+        await Notifications.deleteNotificationChannelAsync(`${kind}-${tone}-${vibrate ? "v" : "q"}`).catch(() => undefined);
         await Notifications.setNotificationChannelAsync(channelId(kind, tone, vibrate), {
           name: `${kind === "sale" ? "Sales" : "Tracking"} · ${tone}${vibrate ? "" : " · no vibration"}`,
-          importance: Notifications.AndroidImportance.HIGH,
+          importance: Notifications.AndroidImportance.MAX,
           sound: tone === "silent" ? null : tone === "system" ? "default" : `${tone}.wav`,
+          audioAttributes: { usage: Notifications.AndroidAudioUsage.NOTIFICATION, contentType: Notifications.AndroidAudioContentType.SONIFICATION },
           vibrationPattern: vibrate ? [0, 250, 120, 250] : [0],
           enableVibrate: vibrate,
+          enableLights: true,
           lightColor: "#2047FD",
+          showBadge: false,
+          lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
         });
       }
     }
   }
+}
+
+/** What Android really holds for a channel (read back from the phone): the proof that the sound is attached. */
+export async function channelReport(kind: Kind, tone: Tone, vibrate: boolean, custom?: CustomTone) {
+  if (Platform.OS !== "android") return "";
+  const channel = await Notifications.getNotificationChannelAsync(channelId(kind, tone, vibrate, custom));
+  if (!channel) return "channel missing";
+  return `${channel.id}: ${channel.sound ? "sound on" : "NO SOUND"}, importance ${channel.importance}${channel.enableVibrate ? ", vibration" : ""}`;
 }
 
 /** Plays the tone in the app so the person can hear it before choosing. */

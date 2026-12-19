@@ -1,6 +1,7 @@
 // Spanish, German, Italian and Portuguese (Brazil) of the app's own texts, in that order. English is the source; a missing text shows in English.
 type Row = readonly [es: string, de: string, it: string, pt: string];
 export const more: Record<string, Row> = {
+  "Phone check": ["Comprobación del teléfono", "Telefon-Check", "Controllo del telefono", "Verificação do telefone"],
   "Downloading the sound…": ["Descargando el sonido…", "Ton wird heruntergeladen…", "Scaricamento del suono…", "Baixando o som…"],
   "This sound needs a newer app version.": ["Este sonido requiere una versión más reciente de la app.", "Dieser Ton benötigt eine neuere App-Version.", "Questo suono richiede una versione più recente dell’app.", "Este som exige uma versão mais recente do app."],
   "Could not download the sound. Check the connection.": ["No se pudo descargar el sonido. Comprueba la conexión.", "Der Ton konnte nicht heruntergeladen werden. Prüfe die Verbindung.", "Impossibile scaricare il suono. Controlla la connessione.", "Não foi possível baixar o som. Verifique a conexão."],
