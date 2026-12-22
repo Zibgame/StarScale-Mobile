@@ -74,10 +74,10 @@ export default function Flow() {
               </View>
             ) : (
               <View style={{ gap: 10 }}>
-                <Button label={ask.sells ? t("Publish · ${amount}", { amount: (ask.sells * run.fee_usd).toFixed(2) }) : ask.images.length ? t("Continue · {count}", { count: kept.length }) : t("Continue")} disabled={ask.images.length > 0 && !kept.length} onPress={() => send({ action: "answer", place: ask.place, go: true, ...(ask.sells ? { sell: true } : {}), ...(ask.images.length ? { pick: kept } : {}) })} />
+                <Button label={ask.yes ? `${ask.yes}${ask.sells ? ` · $${(ask.sells * run.fee_usd).toFixed(2)}` : ""}` : ask.sells ? t("Publish · ${amount}", { amount: (ask.sells * run.fee_usd).toFixed(2) }) : ask.images.length ? t("Continue · {count}", { count: kept.length }) : t("Continue")} disabled={ask.images.length > 0 && !kept.length} onPress={() => send({ action: "answer", place: ask.place, go: true, ...(ask.sells ? { sell: true } : {}), ...(ask.images.length ? { pick: kept } : {}) })} />
                 <View style={{ flexDirection: "row", gap: 10 }}>
                   {option && <View style={{ flex: 1 }}><Button label={t("Change")} kind="quiet" onPress={() => { setFrom(0); setSay(""); }} /></View>}
-                  <View style={{ flex: 1 }}><Button label={ask.sells ? t("Do not publish") : t("Stop here")} kind="quiet" onPress={() => send({ action: "answer", place: ask.place, go: false })} /></View>
+                  <View style={{ flex: 1 }}><Button label={ask.no ? ask.no : ask.sells ? t("Do not publish") : t("Stop here")} kind="quiet" onPress={() => send({ action: "answer", place: ask.place, go: false })} /></View>
                 </View>
               </View>
             )) : undefined}>
