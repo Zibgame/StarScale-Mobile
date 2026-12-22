@@ -2,7 +2,7 @@ import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Compare, ListingSheet, shopShot } from "@/components/listing";
-import { flowsPath, Picture, type FlowDetail, type FlowDraft } from "@/components/flows";
+import { flowsPath, Picture, Plugged, type FlowDetail, type FlowDraft } from "@/components/flows";
 import { Body, Button, Card, Choice, Confirm, Failure, Label, Page, Row, Title } from "@/components/ui";
 import { api, type ApiError } from "@/lib/api";
 import { font, usePrefs } from "@/lib/prefs";
@@ -96,10 +96,11 @@ export default function Flow() {
                 </Pressable>
               ))}</Row>
             ) : null}
+            {ask.items ? <Plugged shop={params.shop} items={ask.items} onOriginal={() => { const product = ask.items?.find((item) => item.kind === "product"); if (product) router.push({ pathname: "/idea", params: { shop: params.shop, product: String(product.product.id), run: params.run } }); }} /> : <>
             {original(show?.source !== false)}
             {sheet ? <ListingSheet shop={params.shop} sheet={sheet} /> : ask.images.length ? null : seen.length > 0 && show?.listing !== false ? <Photos shop={params.shop} ids={seen} /> : ask.image && show?.image !== false ? <Picture shop={params.shop} id={ask.image} large fit="contain" style={{ width: "100%", aspectRatio: 1 }} /> : null}
             {!sheet && texts && show?.listing !== false && <Texts title={texts.title} description={texts.description} tags={texts.tags} />}
-
+            </>}
           </>
         )}
 

@@ -9,6 +9,8 @@ const fr: Record<string, string> = {
  "Read everything": "Tout lire",
  "Asked to the buyer": "Demandé à l’acheteur",
  "Category": "Catégorie",
+ "Title": "Titre",
+ "Price": "Prix",
  "Shop section": "Section",
  "Shipping": "Livraison",
  "Preparation": "Préparation",

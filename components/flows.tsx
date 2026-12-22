@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Image, Pressable, Text, View, type ImageStyle, type StyleProp } from "react-native";
-import type { Sheet } from "@/components/listing";
+import { Compare, Fact, Gallery, ListingSheet, Long, marketShot, shopShot, type Sheet } from "@/components/listing";
 import { authHeader } from "@/lib/api";
 import { API } from "@/lib/config";
 import { font, usePrefs } from "@/lib/prefs";
@@ -9,15 +9,35 @@ import { useData } from "@/lib/useData";
 export type FlowState = "running" | "asking" | "failed" | "done" | "cancelled";
 export type FlowRow = { id: string; name: string; state: FlowState; created: string; image: string | null; drafts: number };
 export type FlowDraft = { run: string; title: string; cover: string | null; published: boolean; url: string | null; description: string; tags: string[]; photos: string[]; sheet: Sheet | null };
+/** What the seller plugged into "Confirm on my phone". */
+export type Shown = { kind: "listing"; draft: FlowDraft } | { kind: "image"; asset: string } | { kind: "photo"; path: string } | { kind: "text"; text: string }
+  | { kind: "fact"; name: "title" | "price" | "score"; value: string | number } | { kind: "product"; product: { id: number; title: string; photo: string | null } };
 export type FlowDetail = FlowRow & {
   error: string | null; spent: number; product: string | null; /** The product of the market it started from. */ source: { id: number; title: string; photo: string | null } | null; results: FlowDraft[]; images: string[]; can_publish: boolean; fee_usd: number;
-  ask: { place: string; note: string; images: string[]; image: string | null; photos: string[]; texts: { title: string; description: string; tags: string[] } | null; draft: FlowDraft | null; redo: { from: "image" | "listing"; credits: number }[]; /** What the seller chose to see here. */ show: { source: boolean; image: boolean; listing: boolean }; /** Drafts that a yes puts on sale. */ sells: number } | null;
+  ask: { /** Null when nothing is plugged: everything is shown. */ items?: Shown[] | null; place: string; note: string; images: string[]; image: string | null; photos: string[]; texts: { title: string; description: string; tags: string[] } | null; draft: FlowDraft | null; redo: { from: "image" | "listing"; credits: number }[]; /** What the seller chose to see here. */ show: { source: boolean; image: boolean; listing: boolean }; /** Drafts that a yes puts on sale. */ sells: number } | null;
 };
 export const flowsPath = (shop: string) => `/api/mobile/v1/flows?shop=${shop}`;
 
 /** A picture of this shop, fetched with the phone's own token: it is never public. */
 export function Picture({ shop, id, large, style, fit = "cover" }: { shop: string; id: string; large?: boolean; style?: StyleProp<ImageStyle>; fit?: "cover" | "contain" }) {
   return <Image accessibilityIgnoresInvertColors source={{ uri: `${API}${flowsPath(shop)}&asset=${id}${large ? "&large=1" : ""}`, headers: authHeader() }} resizeMode={fit} style={[{ backgroundColor: "#050A22" }, style]} />;
+}
+
+/** The pictures first, side by side with the original when it is plugged, then the words, then the whole listing. */
+export function Plugged({ shop, items, onOriginal }: { shop: string; items: Shown[]; onOriginal: () => void }) {
+  const { t, locale } = usePrefs();
+  const product = items.find((item) => item.kind === "product"), made = items.find((item) => item.kind === "image");
+  const shots = items.flatMap((item) => (item.kind === "image" ? [shopShot(shop, { asset: item.asset })] : item.kind === "photo" ? [marketShot(item.path)] : []));
+  const names = { title: t("Title"), price: t("Price"), score: t("Score") };
+  return (
+    <>
+      {product && <Compare source={product.product} made={made ? shopShot(shop, { asset: made.asset }) : null} onOpen={onOriginal} />}
+      {shots.length > 0 && <Gallery shots={[...new Set(shots)]} />}
+      {items.some((item) => item.kind === "fact") && <View>{items.map((item) => item.kind === "fact" ? <Fact key={item.name} name={names[item.name]} value={typeof item.value === "number" ? new Intl.NumberFormat(locale).format(item.value) : item.value} /> : null)}</View>}
+      {items.map((item, index) => item.kind === "text" ? <Long key={index}>{item.text}</Long> : null)}
+      {items.map((item) => item.kind !== "listing" ? null : item.draft.sheet ? <ListingSheet key={item.draft.run} shop={shop} sheet={item.draft.sheet} /> : <Long key={item.draft.run}>{[item.draft.title, item.draft.description].filter(Boolean).join("\n\n")}</Long>)}
+    </>
+  );
 }
 
 /** On Today, only when a flow of this shop waits for an answer. */

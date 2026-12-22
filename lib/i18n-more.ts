@@ -5,6 +5,8 @@ export const more: Record<string, Row> = {
   "Read everything": ["Leer todo", "Alles lesen", "Leggi tutto", "Ler tudo"],
   "Asked to the buyer": ["Se pide al comprador", "Frage an Käufer", "Chiesto all’acquirente", "Pedido ao comprador"],
   "Category": ["Categoría", "Kategorie", "Categoria", "Categoria"],
+  "Title": ["Título", "Titel", "Titolo", "Título"],
+  "Price": ["Precio", "Preis", "Prezzo", "Preço"],
   "Shop section": ["Sección", "Abteilung", "Sezione", "Seção"],
   "Shipping": ["Envío", "Versand", "Spedizione", "Frete"],
   "Preparation": ["Preparación", "Bearbeitung", "Preparazione", "Preparo"],
