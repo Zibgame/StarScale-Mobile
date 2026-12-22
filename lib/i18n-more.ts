@@ -215,6 +215,7 @@ export const more: Record<string, Row> = {
   "Which ones do you keep?": ["¿Cuáles te quedas?", "Welche behältst du?", "Quali tieni?", "Quais você mantém?"],
   "Go on with this?": ["¿Seguimos con esto?", "Damit weitermachen?", "Continuiamo con questo?", "Continuar com isto?"],
   "Image {count}": ["Imagen {count}", "Bild {count}", "Immagine {count}", "Imagem {count}"],
+  "Remove this photo": ["Quitar esta foto", "Dieses Foto entfernen", "Rimuovi questa foto", "Remover esta foto"],
   "What should change?": ["¿Qué hay que cambiar?", "Was soll sich ändern?", "Cosa va cambiato?", "O que deve mudar?"],
   "Create an image": ["Crear una imagen", "Bild erstellen", "Crea un’immagine", "Criar uma imagem"],
   "Design variations": ["Variaciones del diseño", "Designvariationen", "Variazioni del design", "Variações do design"],

@@ -43,6 +43,8 @@ export default function Flow() {
   const [say, setSay] = useState<string | null>(null);
   const [from, setFrom] = useState(0);
   const [selling, setSelling] = useState<FlowDraft | null>(null);
+  /** A photo is leaving: nothing is published with it meanwhile. */
+  const [removing, setRemoving] = useState(false);
   const [problem, setProblem] = useState<ApiError | null>(null);
 
   async function send(body: Record<string, unknown>) {
@@ -56,6 +58,17 @@ export default function Flow() {
     }
     await state.refresh();
   }
+
+  /** Takes one photo off a draft that is not on sale yet. The refusal is told under the photo. */
+  const removal = (draft: FlowDraft) => !shop || !run?.can_publish || draft.published ? undefined : async (image: number) => {
+    setRemoving(true);
+    try {
+      await api("/api/mobile/v1/flows", { body: { action: "remove_photo", shop: shop.id, run: params.run, draft: draft.run, image } });
+      void state.refresh();
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   const option = ask?.redo[from] ?? ask?.redo[0];
   const kept = ask?.images.filter((id) => !dropped.includes(id)) ?? [];
@@ -76,7 +89,7 @@ export default function Flow() {
               </View>
             ) : (
               <View style={{ gap: 10 }}>
-                <Button label={ask.yes ? `${ask.yes}${ask.sells ? ` · $${(ask.sells * run.fee_usd).toFixed(2)}` : ""}` : ask.sells ? t("Publish · ${amount}", { amount: (ask.sells * run.fee_usd).toFixed(2) }) : ask.images.length ? t("Continue · {count}", { count: kept.length }) : t("Continue")} disabled={ask.images.length > 0 && !kept.length} onPress={() => send({ action: "answer", place: ask.place, go: true, ...(ask.sells ? { sell: true } : {}), ...(ask.images.length ? { pick: kept } : {}) })} />
+                <Button label={ask.yes ? `${ask.yes}${ask.sells ? ` · $${(ask.sells * run.fee_usd).toFixed(2)}` : ""}` : ask.sells ? t("Publish · ${amount}", { amount: (ask.sells * run.fee_usd).toFixed(2) }) : ask.images.length ? t("Continue · {count}", { count: kept.length }) : t("Continue")} disabled={removing || (ask.images.length > 0 && !kept.length)} onPress={() => send({ action: "answer", place: ask.place, go: true, ...(ask.sells ? { sell: true } : {}), ...(ask.images.length ? { pick: kept } : {}) })} />
                 <View style={{ flexDirection: "row", gap: 10 }}>
                   {option && <View style={{ flex: 1 }}><Button label={t("Change")} kind="quiet" onPress={() => { setFrom(0); setSay(""); }} /></View>}
                   <View style={{ flex: 1 }}><Button label={ask.no ? ask.no : ask.sells ? t("Do not publish") : t("Stop here")} kind="quiet" onPress={() => send({ action: "answer", place: ask.place, go: false })} /></View>
@@ -98,9 +111,9 @@ export default function Flow() {
                 </Pressable>
               ))}</Row>
             ) : null}
-            {ask.items ? <Plugged shop={params.shop} items={ask.items} onOriginal={() => { const product = ask.items?.find((item) => item.kind === "product"); if (product) router.push({ pathname: "/idea", params: { shop: params.shop, product: String(product.product.id), run: params.run } }); }} /> : <>
+            {ask.items ? <Plugged shop={params.shop} items={ask.items} removal={removal} onOriginal={() => { const product = ask.items?.find((item) => item.kind === "product"); if (product) router.push({ pathname: "/idea", params: { shop: params.shop, product: String(product.product.id), run: params.run } }); }} /> : <>
             {original(show?.source !== false)}
-            {sheet ? <ListingSheet shop={params.shop} sheet={sheet} /> : ask.images.length ? null : seen.length > 0 && show?.listing !== false ? <Photos shop={params.shop} ids={seen} /> : ask.image && show?.image !== false ? <Picture shop={params.shop} id={ask.image} large fit="contain" style={{ width: "100%", aspectRatio: 1 }} /> : null}
+            {sheet && ask.draft ? <ListingSheet key={ask.draft.run} shop={params.shop} sheet={sheet} onRemove={removal(ask.draft)} /> : ask.images.length ? null : seen.length > 0 && show?.listing !== false ? <Photos shop={params.shop} ids={seen} /> : ask.image && show?.image !== false ? <Picture shop={params.shop} id={ask.image} large fit="contain" style={{ width: "100%", aspectRatio: 1 }} /> : null}
             {!sheet && texts && show?.listing !== false && <Texts title={texts.title} description={texts.description} tags={texts.tags} />}
             </>}
           </>
@@ -118,9 +131,9 @@ export default function Flow() {
         {drafts.length > 0 && original(true)}
         {drafts.map((draft) => (
           <Card key={draft.run} style={draft.sheet ? { padding: 0, borderWidth: 0, backgroundColor: "transparent", gap: 14 } : undefined}>
-            {draft.sheet ? <ListingSheet shop={params.shop} sheet={draft.sheet} /> : <><Photos shop={params.shop} ids={draft.photos.length ? draft.photos : draft.cover ? [draft.cover] : []} />
+            {draft.sheet ? <ListingSheet shop={params.shop} sheet={draft.sheet} onRemove={removal(draft)} /> : <><Photos shop={params.shop} ids={draft.photos.length ? draft.photos : draft.cover ? [draft.cover] : []} />
             <Texts title={draft.title} description={draft.description} tags={draft.tags} /></>}
-            {draft.published ? <Label style={{ color: colors.ok }}>{t("Published")}</Label> : run?.can_publish ? <Button label={t("Publish · ${amount}", { amount: run.fee_usd.toFixed(2) })} onPress={() => setSelling(draft)} /> : null}
+            {draft.published ? <Label style={{ color: colors.ok }}>{t("Published")}</Label> : run?.can_publish ? <Button label={t("Publish · ${amount}", { amount: run.fee_usd.toFixed(2) })} disabled={removing} onPress={() => setSelling(draft)} /> : null}
           </Card>
         ))}
         {run && !ask && run.state !== "running" && !drafts.length && run.images.length > 0 && <Photos shop={params.shop} ids={run.images} />}

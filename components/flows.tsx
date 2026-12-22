@@ -24,7 +24,7 @@ export function Picture({ shop, id, large, style, fit = "cover" }: { shop: strin
 }
 
 /** The pictures first, side by side with the original when it is plugged, then the words, then the whole listing. */
-export function Plugged({ shop, items, onOriginal }: { shop: string; items: Shown[]; onOriginal: () => void }) {
+export function Plugged({ shop, items, onOriginal, removal }: { shop: string; items: Shown[]; onOriginal: () => void; removal: (draft: FlowDraft) => ((image: number) => Promise<unknown>) | undefined }) {
   const { t, locale } = usePrefs();
   const product = items.find((item) => item.kind === "product"), made = items.find((item) => item.kind === "image");
   const shots = items.flatMap((item) => (item.kind === "image" ? [shopShot(shop, { asset: item.asset })] : item.kind === "photo" ? [marketShot(item.path)] : []));
@@ -35,7 +35,7 @@ export function Plugged({ shop, items, onOriginal }: { shop: string; items: Show
       {shots.length > 0 && <Gallery shots={[...new Set(shots)]} />}
       {items.some((item) => item.kind === "fact") && <View>{items.map((item) => item.kind === "fact" ? <Fact key={item.name} name={names[item.name]} value={typeof item.value === "number" ? new Intl.NumberFormat(locale).format(item.value) : item.value} /> : null)}</View>}
       {items.map((item, index) => item.kind === "text" ? <Long key={index}>{item.text}</Long> : null)}
-      {items.map((item) => item.kind !== "listing" ? null : item.draft.sheet ? <ListingSheet key={item.draft.run} shop={shop} sheet={item.draft.sheet} /> : <Long key={item.draft.run}>{[item.draft.title, item.draft.description].filter(Boolean).join("\n\n")}</Long>)}
+      {items.map((item) => item.kind !== "listing" ? null : item.draft.sheet ? <ListingSheet key={item.draft.run} shop={shop} sheet={item.draft.sheet} onRemove={removal(item.draft)} /> : <Long key={item.draft.run}>{[item.draft.title, item.draft.description].filter(Boolean).join("\n\n")}</Long>)}
     </>
   );
 }

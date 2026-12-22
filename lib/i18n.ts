@@ -236,6 +236,7 @@ const fr: Record<string, string> = {
  "Read the texts": "Lire les textes",
  "Which ones do you keep?": "Lesquelles gardez-vous ?",
  "Go on with this?": "On continue avec ça ?",
+ "Remove this photo": "Retirer cette photo",
  "Image {count}": "Image {count}",
  "What should change?": "Que faut-il changer ?",
  "Create an image": "Créer une image",
