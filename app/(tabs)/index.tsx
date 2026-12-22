@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path, Rect, Text as SvgText } from "react-native-svg";
 import { Fluid, type Tint } from "@/components/Fluid";
+import { Waiting } from "@/components/flows";
 import { Body, Card, Failure, Label, Page } from "@/components/ui";
 import { pushRegistered, testLocal } from "@/lib/alerts";
 import { customFor, readAlertPrefs, shopWants, toneFor } from "@/lib/alertPrefs";
@@ -97,6 +98,7 @@ export default function Today() {
 
   return (
     <Page refresh={refresh}>
+      <Waiting shop={shop.id} active={focused} />
       <View style={{ height: heroHeight, marginHorizontal: -20, marginTop: -14 }}>
         <Fluid style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} split={0.3} tints={tints} active={focused} />
         <View style={{ flex: 1, padding: 20, paddingTop: 34, justifyContent: "space-between" }} pointerEvents="box-none">

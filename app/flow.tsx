@@ -1,0 +1,126 @@
+import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { flowsPath, Picture, type FlowDetail, type FlowDraft } from "@/components/flows";
+import { Body, Button, Card, Choice, Confirm, Failure, Label, Page, Row, Title } from "@/components/ui";
+import { api, type ApiError } from "@/lib/api";
+import { font, usePrefs } from "@/lib/prefs";
+import { useShops } from "@/lib/shops";
+import { useData } from "@/lib/useData";
+
+/** The texts of a listing: the title at once, the rest on a touch. */
+function Texts({ title, description, tags }: { title: string; description: string; tags: string[] }) {
+  const { t, colors } = usePrefs();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: 8 }}>
+      {title ? <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 18, lineHeight: 24 }}>{title}</Text> : null}
+      {open && description ? <Body>{description}</Body> : null}
+      {open && tags.length > 0 ? <Body muted>{tags.join(" · ")}</Body> : null}
+      {!open && (description || tags.length > 0) ? <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ minHeight: 44, justifyContent: "center" }}><Text style={{ color: colors.blue, fontFamily: font.bold, fontSize: 15 }}>{t("Read the texts")}</Text></Pressable> : null}
+    </View>
+  );
+}
+function Photos({ shop, ids }: { shop: string; ids: string[] }) {
+  if (!ids.length) return null;
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{ids.map((id) => <Picture key={id} shop={shop} id={id} large={ids.length < 3} style={{ width: 210, height: 210 }} />)}</ScrollView>;
+}
+
+/** One run, of the shop named in the address, never of the shop that happens to be chosen. */
+export default function Flow() {
+  const { t, colors } = usePrefs();
+  const params = useLocalSearchParams<{ shop: string; run: string }>();
+  const { shops } = useShops();
+  const router = useRouter();
+  const focused = useIsFocused();
+  const shop = shops.find((item) => item.id === params.shop);
+  const state = useData<FlowDetail>(shop && params.run ? `${flowsPath(shop.id)}&run=${params.run}` : null, focused ? 5_000 : 0);
+  const run = state.data, ask = run?.ask ?? null;
+  const [dropped, setDropped] = useState<string[]>([]);
+  const [say, setSay] = useState<string | null>(null);
+  const [from, setFrom] = useState(0);
+  const [selling, setSelling] = useState<FlowDraft | null>(null);
+  const [problem, setProblem] = useState<ApiError | null>(null);
+
+  async function send(body: Record<string, unknown>) {
+    if (!shop) return;
+    setProblem(null);
+    try {
+      await api("/api/mobile/v1/flows", { body: { shop: shop.id, run: params.run, ...body } });
+      setSay(null); setDropped([]);
+    } catch (failure) {
+      setProblem(failure as ApiError);
+    }
+    await state.refresh();
+  }
+
+  const option = ask?.redo[from] ?? ask?.redo[0];
+  const kept = ask?.images.filter((id) => !dropped.includes(id)) ?? [];
+  const seen = ask?.draft?.photos.length ? ask.draft.photos : ask?.photos ?? [];
+  const texts = ask?.draft ?? ask?.texts ?? null;
+  const drafts = run && run.state !== "running" && !ask ? run.results : [];
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <Page standalone refresh={() => void state.refresh()}>
+        <Title>{run?.name || "StarFlow"}</Title>
+        <Body muted>{shop?.name}</Body>
+        {state.error && !run && <Failure error={state.error} retry={() => void state.refresh()} />}
+        {!run && !state.error && <ActivityIndicator color={colors.blue} />}
+
+        {run && ask && (
+          <>
+            <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 22, letterSpacing: -0.6 }}>{ask.note || (ask.images.length ? t("Which ones do you keep?") : t("Go on with this?"))}</Text>
+            {ask.images.length > 0 ? (
+              <Row>{ask.images.map((id, index) => (
+                <Pressable key={id} accessibilityRole="checkbox" accessibilityLabel={t("Image {count}", { count: index + 1 })} accessibilityState={{ checked: !dropped.includes(id) }} onPress={() => setDropped(dropped.includes(id) ? dropped.filter((item) => item !== id) : [...dropped, id])} style={{ width: "31%", aspectRatio: 1, borderWidth: 3, borderColor: dropped.includes(id) ? "transparent" : colors.blue, opacity: dropped.includes(id) ? 0.35 : 1 }}>
+                  <Picture shop={params.shop} id={id} style={{ flex: 1 }} />
+                </Pressable>
+              ))}</Row>
+            ) : seen.length > 0 ? <Photos shop={params.shop} ids={seen} /> : ask.image ? <Picture shop={params.shop} id={ask.image} large fit="contain" style={{ width: "100%", aspectRatio: 1 }} /> : null}
+            {texts && <Texts title={texts.title} description={texts.description} tags={texts.tags} />}
+
+            {say !== null && option ? (
+              <Card>
+                <TextInput autoFocus multiline maxLength={600} value={say} onChangeText={setSay} accessibilityLabel={t("What should change?")} placeholder={t("What should change?")} placeholderTextColor={colors.muted} style={{ minHeight: 96, textAlignVertical: "top", color: colors.ink, fontFamily: font.regular, fontSize: 17, lineHeight: 24 }} />
+                {ask.redo.length > 1 && <Row>{ask.redo.map((item, index) => <Choice key={item.from} label={item.from === "image" ? t("The image") : t("The texts")} on={index === from} onPress={() => setFrom(index)} />)}</Row>}
+                <Button label={option.credits ? t("Make it again · {count} credits", { count: option.credits }) : t("Make it again")} disabled={!say.trim()} onPress={() => send({ action: "redo", place: ask.place, say: say.trim(), from: option.from, agreed: option.credits })} />
+                <Button label={t("Cancel")} kind="quiet" onPress={() => setSay(null)} />
+              </Card>
+            ) : (
+              <View style={{ gap: 10 }}>
+                <Button label={ask.images.length ? t("Continue · {count}", { count: kept.length }) : t("Continue")} disabled={ask.images.length > 0 && !kept.length} onPress={() => send({ action: "answer", place: ask.place, go: true, ...(ask.images.length ? { pick: kept } : {}) })} />
+                {option && <Button label={t("Ask for a change")} kind="quiet" onPress={() => { setFrom(0); setSay(""); }} />}
+                <Button label={t("Stop here")} kind="quiet" onPress={() => send({ action: "answer", place: ask.place, go: false })} />
+              </View>
+            )}
+          </>
+        )}
+
+        {run && !ask && run.state === "running" && (
+          <Card>
+            <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><ActivityIndicator color={colors.blue} /><Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 18 }}>{t("In progress")}</Text></View>
+            <Body muted>{t("You can close the app. You will be told.")}</Body>
+          </Card>
+        )}
+        {run && run.state === "running" && !ask && run.image ? <Picture shop={params.shop} id={run.image} large fit="contain" style={{ width: "100%", aspectRatio: 1 }} /> : null}
+        {run?.state === "failed" && <Card><Text style={{ color: colors.danger, fontFamily: font.bold, fontSize: 17 }}>{t("Stopped")}</Text>{run.error ? <Body>{run.error}</Body> : null}<Body muted>{t("Try again from starscale.app.")}</Body></Card>}
+
+        {drafts.map((draft) => (
+          <Card key={draft.run}>
+            <Photos shop={params.shop} ids={draft.photos.length ? draft.photos : draft.cover ? [draft.cover] : []} />
+            <Texts title={draft.title} description={draft.description} tags={draft.tags} />
+            {draft.published ? <Label style={{ color: colors.ok }}>{t("Published")}</Label> : run?.can_publish ? <Button label={t("Publish · ${amount}", { amount: run.fee_usd.toFixed(2) })} onPress={() => setSelling(draft)} /> : null}
+          </Card>
+        ))}
+        {run && !ask && run.state !== "running" && !drafts.length && run.images.length > 0 && <Photos shop={params.shop} ids={run.images} />}
+        {run && !ask && run.state === "done" && !drafts.length && !run.images.length && <Body muted>{t("Finished")}</Body>}
+        {run?.state === "cancelled" && !drafts.length && <Body muted>{t("Stopped")}</Body>}
+
+        {problem && <Failure error={problem} retry={() => setProblem(null)} />}
+        <Button label={t("Back")} kind="quiet" onPress={() => (router.canGoBack() ? router.back() : router.replace("/flows"))} />
+        <Confirm visible={selling !== null} title={t("Put this listing on sale?")} text={t("Etsy charges ${amount} to {shop} for this listing.", { amount: (run?.fee_usd ?? 0.2).toFixed(2), shop: shop?.name ?? "" })} action={t("Publish")} onCancel={() => setSelling(null)} onConfirm={async () => { const draft = selling; if (draft) await send({ action: "publish", draft: draft.run }); setSelling(null); }} />
+      </Page>
+    </KeyboardAvoidingView>
+  );
+}

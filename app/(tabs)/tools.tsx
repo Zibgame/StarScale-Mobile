@@ -9,6 +9,7 @@ export default function Tools() {
   const { shop } = useShops();
   const router = useRouter();
   const tools = [
+    { href: "/flows", name: "StarFlow", text: t("Approve what your flows made"), accent: "#71B9FF" },
     { href: "/tool/ai", name: t("AI Listings"), text: t("Turn textures into listing photos"), accent: "#2047FD" },
     { href: "/tool/sheets", name: t("Sheet Sync"), text: t("Orders to a sheet, tracking to Etsy"), accent: "#1AB86B" },
     { href: "/tool/cleandrop", name: t("CleanDrop"), text: t("Clean images in a batch"), accent: "#FA850F" },
@@ -17,11 +18,11 @@ export default function Tools() {
     <Page>
       <Title accent={t("Tools")}>{t("Your")}</Title>
       {shop && <Body muted>{t("Everything here acts on {shop} only.", { shop: shop.name })}</Body>}
-      {tools.map((tool) => (
+      {tools.map((tool, index) => (
         <Pressable key={tool.href} accessibilityRole="button" onPress={() => router.push(tool.href)} style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.rule, flexDirection: "row" }}>
           <View style={{ width: 6, backgroundColor: tool.accent }} />
           <View style={{ padding: 18, gap: 4, flex: 1 }}>
-            <Label>{tool.name === t("CleanDrop") ? "01" : tool.name === t("Sheet Sync") ? "02" : "03"}</Label>
+            <Label>{`0${index + 1}`}</Label>
             <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 24, letterSpacing: -0.8 }}>{tool.name}</Text>
             <Body muted>{tool.text}</Body>
           </View>

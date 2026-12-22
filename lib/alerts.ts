@@ -100,7 +100,7 @@ export function preview(tone: Tone, vibrate: boolean, custom?: CustomTone) {
 
 export const pushRegistered = async () => (await AsyncStorage.getItem("push-registered")) === "1";
 
-export type Entry = { id: string; kind: Kind | "test"; title: string; body: string; at: number };
+export type Entry = { id: string; kind: Kind | "test" | "flow" | "announcement"; title: string; body: string; at: number };
 const HISTORY = "alert-history";
 export const readHistory = async (): Promise<Entry[]> => JSON.parse((await AsyncStorage.getItem(HISTORY)) ?? "[]") as Entry[];
 async function remember(entry: Entry) {
@@ -117,6 +117,21 @@ export function listenForAlerts() {
     void remember({ id: notification.request.identifier, kind, title: content.title ?? "", body: content.body ?? "", at: Date.now() });
   });
   return () => received.remove();
+}
+
+/** A touch on a StarFlow alert, whether the app was open, asleep or closed. Each touch is followed once. */
+export function listenForTaps(open: (to: { store: string; run?: string }) => void) {
+  let last = "";
+  const follow = (response: Notifications.NotificationResponse | null) => {
+    const data = response?.notification.request.content.data, id = response?.notification.request.identifier ?? "";
+    if (!response || data?.kind !== "flow" || typeof data.store !== "string" || id === last) return;
+    last = id;
+    Notifications.clearLastNotificationResponse();
+    open({ store: data.store, run: typeof data.run === "string" ? data.run : undefined });
+  };
+  follow(Notifications.getLastNotificationResponse());
+  const touched = Notifications.addNotificationResponseReceivedListener(follow);
+  return () => touched.remove();
 }
 
 /** Asks for permission and registers this phone's push token. Without Firebase configured in the build, it says so instead of failing. */
