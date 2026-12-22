@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import { Image, Pressable, Text, View, type ImageStyle, type StyleProp } from "react-native";
+import type { Sheet } from "@/components/listing";
 import { authHeader } from "@/lib/api";
 import { API } from "@/lib/config";
 import { font, usePrefs } from "@/lib/prefs";
@@ -7,10 +8,10 @@ import { useData } from "@/lib/useData";
 
 export type FlowState = "running" | "asking" | "failed" | "done" | "cancelled";
 export type FlowRow = { id: string; name: string; state: FlowState; created: string; image: string | null; drafts: number };
-export type FlowDraft = { run: string; title: string; cover: string | null; published: boolean; url: string | null; description: string; tags: string[]; photos: string[] };
+export type FlowDraft = { run: string; title: string; cover: string | null; published: boolean; url: string | null; description: string; tags: string[]; photos: string[]; sheet: Sheet | null };
 export type FlowDetail = FlowRow & {
-  error: string | null; spent: number; product: string | null; results: FlowDraft[]; images: string[]; can_publish: boolean; fee_usd: number;
-  ask: { place: string; note: string; images: string[]; image: string | null; photos: string[]; texts: { title: string; description: string; tags: string[] } | null; draft: FlowDraft | null; redo: { from: "image" | "listing"; credits: number }[] } | null;
+  error: string | null; spent: number; product: string | null; /** The product of the market it started from. */ source: { id: number; title: string; photo: string | null } | null; results: FlowDraft[]; images: string[]; can_publish: boolean; fee_usd: number;
+  ask: { place: string; note: string; images: string[]; image: string | null; photos: string[]; texts: { title: string; description: string; tags: string[] } | null; draft: FlowDraft | null; redo: { from: "image" | "listing"; credits: number }[]; /** What the seller chose to see here. */ show: { source: boolean; image: boolean; listing: boolean }; /** Drafts that a yes puts on sale. */ sells: number } | null;
 };
 export const flowsPath = (shop: string) => `/api/mobile/v1/flows?shop=${shop}`;
 

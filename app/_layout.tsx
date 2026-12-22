@@ -43,6 +43,8 @@ function Shell() {
           <Stack.Screen name="alerts" />
           <Stack.Screen name="flows" />
           <Stack.Screen name="flow" />
+          <Stack.Screen name="ideas" />
+          <Stack.Screen name="idea" />
           <Stack.Screen name="tool/sheets" />
           <Stack.Screen name="tool/ai" />
           <Stack.Screen name="tool/cleandrop" />

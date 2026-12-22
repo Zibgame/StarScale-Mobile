@@ -107,7 +107,7 @@ export function TopBar() {
           <View style={{ backgroundColor: colors.card, paddingTop: 70, paddingHorizontal: 20, paddingBottom: 20, gap: 2, width: "78%", height: "100%" }}>
             <Symbol size={40} />
             <Label style={{ marginTop: 14, marginBottom: 6 }}>{t("Menu")}</Label>
-            {([["/", t("Today")], ["/tools", t("Tools")], ["/flows", "StarFlow"], ["/tool/sheets", t("Sheet Sync")], ["/tool/ai", t("AI Listings")], ["/tool/cleandrop", t("CleanDrop")], ["/alerts", t("Alerts and sounds")], ["/settings", t("Settings")]] as const).map(([href, label]) => (
+            {([["/", t("Today")], ["/tools", t("Tools")], ["/flows", "StarFlow"], ["/ideas", t("Product ideas")], ["/tool/sheets", t("Sheet Sync")], ["/tool/ai", t("AI Listings")], ["/tool/cleandrop", t("CleanDrop")], ["/alerts", t("Alerts and sounds")], ["/settings", t("Settings")]] as const).map(([href, label]) => (
               <Pressable key={href} accessibilityRole="button" onPress={() => { setMenu(false); router.push(href as never); }} style={{ minHeight: 52, justifyContent: "center", borderTopWidth: 1, borderColor: colors.rule }}>
                 <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 18 }}>{label}</Text>
               </Pressable>
@@ -149,16 +149,17 @@ export function Confirm({ visible, title, text, action, onConfirm, onCancel, dan
   );
 }
 
-export function Page({ children, refresh, refreshing, standalone }: { children: ReactNode; refresh?: () => void; refreshing?: boolean; standalone?: boolean }) {
+export function Page({ children, refresh, refreshing, standalone, footer }: { /** Stays at the bottom while the page scrolls. */ footer?: ReactNode; children: ReactNode; refresh?: () => void; refreshing?: boolean; standalone?: boolean }) {
   const { colors } = usePrefs();
   const insets = useSafeAreaInsets();
   const [pulling, setPulling] = useState(false);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     {standalone && <TopBar />}
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingTop: 20, paddingBottom: 60 + (standalone ? insets.bottom : 0), gap: 14 }} refreshControl={refresh ? <RefreshControl tintColor={colors.blue} refreshing={refreshing ?? pulling} onRefresh={() => { setPulling(true); refresh(); setTimeout(() => setPulling(false), 800); }} /> : undefined}>
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingTop: 20, paddingBottom: 60 + (standalone && !footer ? insets.bottom : 0), gap: 14 }} refreshControl={refresh ? <RefreshControl tintColor={colors.blue} refreshing={refreshing ?? pulling} onRefresh={() => { setPulling(true); refresh(); setTimeout(() => setPulling(false), 800); }} /> : undefined}>
       {children}
     </ScrollView>
+    {footer ? <View style={{ gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 + insets.bottom, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.rule }}>{footer}</View> : null}
     </View>
   );
 }

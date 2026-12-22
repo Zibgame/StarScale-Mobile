@@ -1,6 +1,7 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Compare, ListingSheet, shopShot } from "@/components/listing";
 import { flowsPath, Picture, type FlowDetail, type FlowDraft } from "@/components/flows";
 import { Body, Button, Card, Choice, Confirm, Failure, Label, Page, Row, Title } from "@/components/ui";
 import { api, type ApiError } from "@/lib/api";
@@ -56,13 +57,30 @@ export default function Flow() {
 
   const option = ask?.redo[from] ?? ask?.redo[0];
   const kept = ask?.images.filter((id) => !dropped.includes(id)) ?? [];
+  const show = ask?.show, sheet = show?.listing !== false ? ask?.draft?.sheet ?? null : null;
+  const original = (shown: boolean) => run?.source && shown ? <Compare source={run.source} made={(ask ? show?.image !== false && ask.image : run.images.at(-1)) ? shopShot(params.shop, { asset: (ask?.image ?? run.images.at(-1))! }) : null} onOpen={() => router.push({ pathname: "/idea", params: { shop: params.shop, product: String(run.source!.id), run: params.run } })} /> : null;
   const seen = ask?.draft?.photos.length ? ask.draft.photos : ask?.photos ?? [];
   const texts = ask?.draft ?? ask?.texts ?? null;
   const drafts = run && run.state !== "running" && !ask ? run.results : [];
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <Page standalone refresh={() => void state.refresh()}>
+      <Page standalone refresh={() => void state.refresh()} footer={run && ask ? (say !== null && option ? (
+              <View style={{ gap: 10 }}>
+                <TextInput autoFocus multiline maxLength={600} value={say} onChangeText={setSay} accessibilityLabel={t("What should change?")} placeholder={t("What should change?")} placeholderTextColor={colors.muted} style={{ minHeight: 96, textAlignVertical: "top", color: colors.ink, fontFamily: font.regular, fontSize: 17, lineHeight: 24 }} />
+                {ask.redo.length > 1 && <Row>{ask.redo.map((item, index) => <Choice key={item.from} label={item.from === "image" ? t("The image") : t("The texts")} on={index === from} onPress={() => setFrom(index)} />)}</Row>}
+                <Button label={option.credits ? t("Make it again · {count} credits", { count: option.credits }) : t("Make it again")} disabled={!say.trim()} onPress={() => send({ action: "redo", place: ask.place, say: say.trim(), from: option.from, agreed: option.credits })} />
+                <Button label={t("Cancel")} kind="quiet" onPress={() => setSay(null)} />
+              </View>
+            ) : (
+              <View style={{ gap: 10 }}>
+                <Button label={ask.sells ? t("Publish · ${amount}", { amount: (ask.sells * run.fee_usd).toFixed(2) }) : ask.images.length ? t("Continue · {count}", { count: kept.length }) : t("Continue")} disabled={ask.images.length > 0 && !kept.length} onPress={() => send({ action: "answer", place: ask.place, go: true, ...(ask.sells ? { sell: true } : {}), ...(ask.images.length ? { pick: kept } : {}) })} />
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  {option && <View style={{ flex: 1 }}><Button label={t("Change")} kind="quiet" onPress={() => { setFrom(0); setSay(""); }} /></View>}
+                  <View style={{ flex: 1 }}><Button label={ask.sells ? t("Do not publish") : t("Stop here")} kind="quiet" onPress={() => send({ action: "answer", place: ask.place, go: false })} /></View>
+                </View>
+              </View>
+            )) : undefined}>
         <Title>{run?.name || "StarFlow"}</Title>
         <Body muted>{shop?.name}</Body>
         {state.error && !run && <Failure error={state.error} retry={() => void state.refresh()} />}
@@ -77,23 +95,11 @@ export default function Flow() {
                   <Picture shop={params.shop} id={id} style={{ flex: 1 }} />
                 </Pressable>
               ))}</Row>
-            ) : seen.length > 0 ? <Photos shop={params.shop} ids={seen} /> : ask.image ? <Picture shop={params.shop} id={ask.image} large fit="contain" style={{ width: "100%", aspectRatio: 1 }} /> : null}
-            {texts && <Texts title={texts.title} description={texts.description} tags={texts.tags} />}
+            ) : null}
+            {original(show?.source !== false)}
+            {sheet ? <ListingSheet shop={params.shop} sheet={sheet} /> : ask.images.length ? null : seen.length > 0 && show?.listing !== false ? <Photos shop={params.shop} ids={seen} /> : ask.image && show?.image !== false ? <Picture shop={params.shop} id={ask.image} large fit="contain" style={{ width: "100%", aspectRatio: 1 }} /> : null}
+            {!sheet && texts && show?.listing !== false && <Texts title={texts.title} description={texts.description} tags={texts.tags} />}
 
-            {say !== null && option ? (
-              <Card>
-                <TextInput autoFocus multiline maxLength={600} value={say} onChangeText={setSay} accessibilityLabel={t("What should change?")} placeholder={t("What should change?")} placeholderTextColor={colors.muted} style={{ minHeight: 96, textAlignVertical: "top", color: colors.ink, fontFamily: font.regular, fontSize: 17, lineHeight: 24 }} />
-                {ask.redo.length > 1 && <Row>{ask.redo.map((item, index) => <Choice key={item.from} label={item.from === "image" ? t("The image") : t("The texts")} on={index === from} onPress={() => setFrom(index)} />)}</Row>}
-                <Button label={option.credits ? t("Make it again · {count} credits", { count: option.credits }) : t("Make it again")} disabled={!say.trim()} onPress={() => send({ action: "redo", place: ask.place, say: say.trim(), from: option.from, agreed: option.credits })} />
-                <Button label={t("Cancel")} kind="quiet" onPress={() => setSay(null)} />
-              </Card>
-            ) : (
-              <View style={{ gap: 10 }}>
-                <Button label={ask.images.length ? t("Continue · {count}", { count: kept.length }) : t("Continue")} disabled={ask.images.length > 0 && !kept.length} onPress={() => send({ action: "answer", place: ask.place, go: true, ...(ask.images.length ? { pick: kept } : {}) })} />
-                {option && <Button label={t("Ask for a change")} kind="quiet" onPress={() => { setFrom(0); setSay(""); }} />}
-                <Button label={t("Stop here")} kind="quiet" onPress={() => send({ action: "answer", place: ask.place, go: false })} />
-              </View>
-            )}
           </>
         )}
 
@@ -106,10 +112,11 @@ export default function Flow() {
         {run && run.state === "running" && !ask && run.image ? <Picture shop={params.shop} id={run.image} large fit="contain" style={{ width: "100%", aspectRatio: 1 }} /> : null}
         {run?.state === "failed" && <Card><Text style={{ color: colors.danger, fontFamily: font.bold, fontSize: 17 }}>{t("Stopped")}</Text>{run.error ? <Body>{run.error}</Body> : null}<Body muted>{t("Try again from starscale.app.")}</Body></Card>}
 
+        {drafts.length > 0 && original(true)}
         {drafts.map((draft) => (
-          <Card key={draft.run}>
-            <Photos shop={params.shop} ids={draft.photos.length ? draft.photos : draft.cover ? [draft.cover] : []} />
-            <Texts title={draft.title} description={draft.description} tags={draft.tags} />
+          <Card key={draft.run} style={draft.sheet ? { padding: 0, borderWidth: 0, backgroundColor: "transparent", gap: 14 } : undefined}>
+            {draft.sheet ? <ListingSheet shop={params.shop} sheet={draft.sheet} /> : <><Photos shop={params.shop} ids={draft.photos.length ? draft.photos : draft.cover ? [draft.cover] : []} />
+            <Texts title={draft.title} description={draft.description} tags={draft.tags} /></>}
             {draft.published ? <Label style={{ color: colors.ok }}>{t("Published")}</Label> : run?.can_publish ? <Button label={t("Publish · ${amount}", { amount: run.fee_usd.toFixed(2) })} onPress={() => setSelling(draft)} /> : null}
           </Card>
         ))}
