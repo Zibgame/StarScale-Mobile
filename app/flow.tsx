@@ -9,6 +9,8 @@ import { font, usePrefs } from "@/lib/prefs";
 import { useShops } from "@/lib/shops";
 import { useData } from "@/lib/useData";
 
+/** The blocks a change can go back to. */
+const blockNames: Record<string, string> = { design: "Create an image", rival: "Design variations", sheet: "Sheet of designs", custom: "My block", write: "Write the texts", make: "Listing from a template" };
 /** The texts of a listing: the title at once, the rest on a touch. */
 function Texts({ title, description, tags }: { title: string; description: string; tags: string[] }) {
   const { t, colors } = usePrefs();
@@ -68,7 +70,7 @@ export default function Flow() {
       <Page standalone refresh={() => void state.refresh()} footer={run && ask ? (say !== null && option ? (
               <View style={{ gap: 10 }}>
                 <TextInput autoFocus multiline maxLength={600} value={say} onChangeText={setSay} accessibilityLabel={t("What should change?")} placeholder={t("What should change?")} placeholderTextColor={colors.muted} style={{ minHeight: 96, textAlignVertical: "top", color: colors.ink, fontFamily: font.regular, fontSize: 17, lineHeight: 24 }} />
-                {ask.redo.length > 1 && <Row>{ask.redo.map((item, index) => <Choice key={item.from} label={item.from === "image" ? t("The image") : t("The texts")} on={index === from} onPress={() => setFrom(index)} />)}</Row>}
+                {ask.redo.length > 1 && <Row>{ask.redo.map((item, index) => <Choice key={item.from} label={item.type && blockNames[item.type] ? `${t(blockNames[item.type]!)}${item.rank ? ` ${item.rank}` : ""}` : (item.kind ?? item.from) === "image" ? t("The image") : t("The texts")} on={index === from} onPress={() => setFrom(index)} />)}</Row>}
                 <Button label={option.credits ? t("Make it again · {count} credits", { count: option.credits }) : t("Make it again")} disabled={!say.trim()} onPress={() => send({ action: "redo", place: ask.place, say: say.trim(), from: option.from, agreed: option.credits })} />
                 <Button label={t("Cancel")} kind="quiet" onPress={() => setSay(null)} />
               </View>
