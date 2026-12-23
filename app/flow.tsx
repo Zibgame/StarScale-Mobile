@@ -71,6 +71,17 @@ export default function Flow() {
     }
   };
 
+  /** One photo of a draft, fixed, made again or replaced: the draft is a listing like any other. */
+  const redoing = (draft: FlowDraft) => !shop || !run?.can_publish || draft.published ? undefined : async (body: Record<string, unknown>) => {
+    setRemoving(true);
+    try {
+      await api("/api/mobile/v1/listings", { body: { ...body, shop: shop.id, id: draft.run } });
+    } finally {
+      await state.refresh();
+      setRemoving(false);
+    }
+  };
+
   const option = ask?.redo[from] ?? ask?.redo[0];
   const kept = ask?.images.filter((id) => !dropped.includes(id)) ?? [];
   const show = ask?.show, sheet = show?.listing !== false ? ask?.draft?.sheet ?? null : null;
@@ -112,9 +123,9 @@ export default function Flow() {
                 </Pressable>
               ))}</Row>
             ) : null}
-            {ask.items ? <Plugged shop={params.shop} items={ask.items} removal={removal} onOriginal={() => { const product = ask.items?.find((item) => item.kind === "product"); if (product) router.push({ pathname: "/idea", params: { shop: params.shop, product: String(product.product.id), run: params.run } }); }} /> : <>
+            {ask.items ? <Plugged shop={params.shop} items={ask.items} removal={removal} redoing={redoing} onOriginal={() => { const product = ask.items?.find((item) => item.kind === "product"); if (product) router.push({ pathname: "/idea", params: { shop: params.shop, product: String(product.product.id), run: params.run } }); }} /> : <>
             {original(show?.source !== false)}
-            {sheet && ask.draft ? <ListingSheet key={ask.draft.run} shop={params.shop} sheet={sheet} onRemove={removal(ask.draft)} /> : ask.images.length ? null : seen.length > 0 && show?.listing !== false ? <Photos shop={params.shop} ids={seen} /> : ask.image && show?.image !== false ? <Picture shop={params.shop} id={ask.image} large fit="contain" style={{ width: "100%", aspectRatio: 1 }} /> : null}
+            {sheet && ask.draft ? <ListingSheet key={ask.draft.run} shop={params.shop} sheet={sheet} onRemove={removal(ask.draft)} onRedo={redoing(ask.draft)} /> : ask.images.length ? null : seen.length > 0 && show?.listing !== false ? <Photos shop={params.shop} ids={seen} /> : ask.image && show?.image !== false ? <Picture shop={params.shop} id={ask.image} large fit="contain" style={{ width: "100%", aspectRatio: 1 }} /> : null}
             {!sheet && texts && show?.listing !== false && <Texts title={texts.title} description={texts.description} tags={texts.tags} />}
             </>}
           </>
@@ -133,7 +144,7 @@ export default function Flow() {
         {drafts.length > 0 && original(true)}
         {drafts.map((draft) => (
           <Card key={draft.run} style={draft.sheet ? { padding: 0, borderWidth: 0, backgroundColor: "transparent", gap: 14 } : undefined}>
-            {draft.sheet ? <ListingSheet shop={params.shop} sheet={draft.sheet} onRemove={removal(draft)} /> : <><Photos shop={params.shop} ids={draft.photos.length ? draft.photos : draft.cover ? [draft.cover] : []} />
+            {draft.sheet ? <ListingSheet shop={params.shop} sheet={draft.sheet} onRemove={removal(draft)} onRedo={redoing(draft)} /> : <><Photos shop={params.shop} ids={draft.photos.length ? draft.photos : draft.cover ? [draft.cover] : []} />
             <Texts title={draft.title} description={draft.description} tags={draft.tags} /></>}
             {draft.published ? <Label style={{ color: colors.ok }}>{t("Published")}</Label> : run?.can_publish ? <Button label={t("Publish · ${amount}", { amount: run.fee_usd.toFixed(2) })} disabled={removing} onPress={() => setSelling(draft)} /> : null}
           </Card>

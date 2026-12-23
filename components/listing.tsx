@@ -1,13 +1,14 @@
 import { useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { RedoBar, type PhotoRedo, type SendRedo } from "@/components/photo-redo";
 import { Body, Label } from "@/components/ui";
 import { authHeader, type ApiError } from "@/lib/api";
 import { API } from "@/lib/config";
 import { font, usePrefs } from "@/lib/prefs";
 
 /** A file of the shop (`asset`) or one its template keeps (`kept`); `image` is its number on the Etsy draft. */
-export type SheetPhoto = ({ asset: string } | { kept: string }) & { image?: number };
+export type SheetPhoto = ({ asset: string } | { kept: string }) & { image?: number; /** Only for a photo made for this draft, while it is not on sale. */ redo?: PhotoRedo };
 /** The whole listing, as a buyer will find it. */
 export type Sheet = {
   title: string; description: string; tags: string[]; photos: SheetPhoto[];
@@ -20,7 +21,7 @@ export const marketShot = (path: string) => `${API}/api/mobile/v1/ideas?photo=${
 export const shopShot = (shop: string, photo: SheetPhoto) => `${API}/api/mobile/v1/flows?shop=${shop}&${"asset" in photo ? `asset=${photo.asset}&large=1` : `kept=${photo.kept}`}`;
 
 /** Photos to swipe, one at a time; a touch shows one on the whole screen. `onRemove` gives, for a photo that can leave, what takes it off: the bin asks once more first. */
-export function Gallery({ shots, height, onRemove }: { shots: string[]; height?: number; onRemove?: (index: number) => (() => Promise<unknown>) | null }) {
+export function Gallery({ shots, height, onRemove, onAt }: { shots: string[]; height?: number; /** The photo in view changed. */ onAt?: (index: number) => void; onRemove?: (index: number) => (() => Promise<unknown>) | null }) {
   const { t, colors } = usePrefs();
   const screen = useWindowDimensions(), width = screen.width - 40, tall = height ?? width;
   const [at, setAt] = useState(0), [full, setFull] = useState<number | null>(null);
@@ -39,6 +40,7 @@ export function Gallery({ shots, height, onRemove }: { shots: string[]; height?:
       await remove();
       const next = Math.min(now, shots.length - 2);
       setAt(next);
+      onAt?.(next);
       strip.current?.scrollTo({ x: next * width, animated: false });
     } catch (failure) {
       const { status, message } = failure as ApiError;
@@ -52,7 +54,7 @@ export function Gallery({ shots, height, onRemove }: { shots: string[]; height?:
   const page = (x: number, wide: number) => Math.min(shots.length - 1, Math.max(0, Math.round(x / wide)));
   return (
     <View>
-      <ScrollView ref={strip} scrollEnabled={!leaving} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={64} onScroll={(event) => { const next = page(event.nativeEvent.contentOffset.x, width); if (next !== now) setSure(null); setAt(next); }} style={{ width, height: tall, backgroundColor: "#050A22" }}>
+      <ScrollView ref={strip} scrollEnabled={!leaving} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={64} onScroll={(event) => { const next = page(event.nativeEvent.contentOffset.x, width); if (next !== now) { setSure(null); onAt?.(next); } setAt(next); }} style={{ width, height: tall, backgroundColor: "#050A22" }}>
         {shots.map((uri, index) => (
           <Pressable key={uri} accessibilityRole="imagebutton" accessibilityLabel={t("Image {count}", { count: index + 1 })} onPress={() => setFull(index)}>
             {/* Only what is near is loaded: a listing can hold twenty photos. */}
@@ -110,21 +112,28 @@ export function Tags({ tags }: { tags: string[] }) {
   return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{tags.map((tag) => <Text key={tag} style={{ color: colors.ink, fontFamily: font.medium, fontSize: 13, borderWidth: 1, borderColor: colors.rule, paddingHorizontal: 9, paddingVertical: 5 }}>{tag}</Text>)}</View>;
 }
 
-/** `onRemove` takes one photo off the draft, by its Etsy number; without it the photos are only looked at. */
-export function ListingSheet({ shop, sheet, onRemove }: { shop: string; sheet: Sheet; onRemove?: (image: number) => Promise<unknown> }) {
+/** `onRemove` takes one photo off the draft, by its Etsy number; without it the photos are only looked at. `onRedo`: a photo can be fixed or made again. */
+export function ListingSheet({ shop, sheet, onRemove, onRedo }: { shop: string; sheet: Sheet; onRedo?: SendRedo; onRemove?: (image: number) => Promise<unknown> }) {
   const { t, colors, locale } = usePrefs();
   const money = (value: number) => new Intl.NumberFormat(locale, { style: "currency", currency: sheet.price?.currency ?? "USD" }).format(value);
   const { price, days } = sheet;
   // A photo taken off leaves at once: the draft is read again behind it.
   const [gone, setGone] = useState<number[]>([]);
   const photos = sheet.photos.filter((photo) => !photo.image || !gone.includes(photo.image));
+  // Another version looked at in the place of a photo. A new one that is ready shows by itself, once.
+  const [at, setAt] = useState(0), [look, setLook] = useState<Record<string, string | null>>({});
+  const looked = (photo: SheetPhoto) => { const { redo } = photo; return redo && onRedo ? look[redo.open?.id ?? redo.asset] ?? (redo.open && redo.open.id in look ? null : redo.open?.asset ?? null) : null; };
+  const current = photos[Math.min(at, photos.length - 1)], redo = onRedo ? current?.redo : undefined;
   const removal = (index: number) => {
-    const image = photos[index]?.image;
+    const image = photos[index]?.image, state = photos[index]?.redo?.open?.state;
+    // While a new one is being made or chosen, the bin is away.
+    if (state === "making" || state === "ready" || (photos[index] && looked(photos[index]!))) return null;
     return onRemove && image && photos.length > 1 ? async () => { await onRemove(image); setGone((before) => [...before, image]); } : null;
   };
   return (
     <View style={{ gap: 14 }}>
-      <Gallery shots={photos.map((photo) => shopShot(shop, photo))} onRemove={removal} />
+      <Gallery shots={photos.map((photo) => { const version = looked(photo); return shopShot(shop, version ? { asset: version } : photo); })} onRemove={removal} onAt={setAt} />
+      {redo && current && <RedoBar key={redo.image} redo={redo} uri={shopShot(shop, current)} shot={(asset) => shopShot(shop, { asset })} looking={looked(current)} onLook={(asset) => setLook((before) => ({ ...before, [redo.open?.id ?? redo.asset]: asset }))} send={onRedo!} />}
       {price && <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 24, letterSpacing: -0.6 }}>{price.from === price.to ? money(price.from) : `${money(price.from)} – ${money(price.to)}`}</Text>}
       <Text selectable style={{ color: colors.ink, fontFamily: font.bold, fontSize: 18, lineHeight: 25 }}>{sheet.title}</Text>
       {sheet.description ? <Long>{sheet.description}</Long> : null}

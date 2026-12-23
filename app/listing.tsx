@@ -20,9 +20,9 @@ export default function Listing() {
   const shop = shops.find((item) => item.id === params.shop);
   const state = useData<ListingView>(shop && params.run ? `${listingsPath(shop.id)}&run=${params.run}` : null, focused && !over ? 4_000 : 0);
   const run = state.data;
-  // Nothing moves any more once it is finished: the phone stops asking.
-  const ended = run !== null && run.state !== "running";
-  if (ended !== over) setOver(ended);
+  // Nothing moves any more once it is finished: the phone stops asking, unless one of its photos is being made again.
+  const ended = run !== null && run.state !== "running", still = ended && !run.sheet?.photos.some((photo) => photo.redo?.open?.state === "making");
+  if (still !== over) setOver(still);
   const [asking, setAsking] = useState<"publish" | "cancel" | null>(null);
   const [removing, setRemoving] = useState(false);
   const [problem, setProblem] = useState<ApiError | null>(null);
@@ -38,6 +38,11 @@ export default function Listing() {
     if (!shop) return;
     setRemoving(true);
     try { await api("/api/mobile/v1/listings", { body: { action: "remove_photo", shop: shop.id, id: params.run, image } }); void state.refresh(); } finally { setRemoving(false); }
+  };
+  const redo = async (body: Record<string, unknown>) => {
+    if (!shop) return;
+    setRemoving(true);
+    try { await api("/api/mobile/v1/listings", { body: { ...body, shop: shop.id, id: params.run } }); } finally { await state.refresh(); setRemoving(false); }
   };
   const fee = (run?.fee_usd ?? 0.2).toFixed(2), draft = run?.state === "done" && !run.published;
   const says = !run ? "" : run.published ? t("Published") : run.state === "done" ? t("Your draft is ready") : run.state === "failed" ? t("It stopped here") : run.state === "cancelled" ? t("Given up") : stageWords(run, t);
@@ -61,7 +66,7 @@ export default function Listing() {
         {run.unsent && <Body style={{ color: colors.danger }}>{run.unsent}</Body>}
         {problem && <Failure error={problem} retry={() => setProblem(null)} />}
         {run.published?.url && <Button label={`${t("See it on Etsy")} ↗`} kind="quiet" onPress={() => Linking.openURL(run.published!.url!)} />}
-        {run.sheet && shop ? <ListingSheet shop={shop.id} sheet={run.sheet} onRemove={draft ? remove : undefined} /> : (
+        {run.sheet && shop ? <ListingSheet shop={shop.id} sheet={run.sheet} onRemove={draft ? remove : undefined} onRedo={draft ? redo : undefined} /> : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             {run.photos.map((photo, index) => (
               <View key={index} accessible accessibilityLabel={`${t("Image {count}", { count: index + 1 })}${photo.state === "failed" ? `, ${t("Not made")}` : ""}`} style={{ width: "48%", aspectRatio: 1, backgroundColor: "#050A22", alignItems: "center", justifyContent: "center", borderWidth: photo.state === "failed" ? 2 : 0, borderColor: colors.danger }}>
