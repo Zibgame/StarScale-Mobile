@@ -1,7 +1,8 @@
-import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
-import { Body, Button, Card, Choice, Confirm, Failure, Label, Page, Row, Title } from "@/components/ui";
+import { Icon } from "@/components/icons";
+import { Body, Bones, Button, Choice, Confirm, Empty, Failure, Head, Label, Line, Page, Strip, Title } from "@/components/ui";
+import { chime } from "@/lib/alerts";
 import { api, ApiError } from "@/lib/api";
 import { font, usePrefs } from "@/lib/prefs";
 import { useShops } from "@/lib/shops";
@@ -12,15 +13,13 @@ type Status = { counts: { ready: number; review: number; already_shipped: number
 type Preview = { count: number; orders: { order_id: number; item: string; quantity: number; ship_by?: string }[]; note: string };
 
 export default function SheetSync() {
-  const { t, colors } = usePrefs();
+  const { t, colors, gap, buzz, settings } = usePrefs();
   const { shop } = useShops();
-  const router = useRouter();
   const [sheets, setSheets] = useState<SheetList | null>(null);
   const [sheet, setSheet] = useState<string | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<"send" | "import" | null>(null);
   const [result, setResult] = useState("");
   // One key per confirmation: a second tap or a retry after a lost answer is the same operation for the server.
@@ -36,20 +35,21 @@ export default function SheetSync() {
 
   const load = useCallback(async () => {
     if (!sheet) return;
-    setBusy(true); setError(null); setResult("");
+    setError(null);
     try {
       const [state, news] = await Promise.all([call<Status>("get_sheet_status", { limit: 30 }), call<Preview>("preview_sheet_import")]);
       setStatus(state); setPreview(news);
     } catch (failure) {
       setError(failure as ApiError);
-    } finally {
-      setBusy(false);
     }
   }, [sheet, call]);
   useEffect(() => { void load(); }, [sheet]);
 
   const ready = status?.counts.ready ?? 0;
   const incoming = preview?.count ?? 0;
+
+  // The answer to the last touch leaves when another sheet is opened.
+  useEffect(() => setResult(""), [sheet]);
 
   async function run(kind: "send" | "import") {
     try {
@@ -58,72 +58,43 @@ export default function SheetSync() {
         : await call<{ added: number }>("import_sheet_orders", { expected_count: incoming, confirmed: true }, sheet, key.current);
       setResult(kind === "send" ? t("{count} tracking numbers sent to Etsy.", { count: (done as { sent?: number }).sent ?? 0 }) : t("{count} orders added to the sheet.", { count: (done as { added: number }).added }));
       key.current = uuid();
-      setConfirm(null);
+      setConfirm(null); buzz("done"); chime(settings, "done");
       await load();
     } catch (failure) {
-      setConfirm(null);
+      setConfirm(null); buzz("oops");
       setError(failure as ApiError);
     }
   }
 
-  if (!shop) return null;
-  const pill = (n: number, label: string, color: string) => (
-    <View style={{ flex: 1, minWidth: "45%", borderLeftWidth: 4, borderColor: color, paddingLeft: 10 }}>
-      <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 30, letterSpacing: -1 }}>{n}</Text>
+  if (!shop) return <Page><Bones /></Page>;
+  const send = Math.min(ready, 100), usable = sheets?.sheets.find((item) => item.sheet_id === sheet)?.ready_to_use, look = status?.orders_listed.filter((item) => item.status !== "ready") ?? [];
+  const figure = (n: number, label: string, color: string) => (
+    <View accessible style={{ width: "50%", paddingVertical: gap(14), paddingHorizontal: 14, borderLeftWidth: 4, borderColor: color }}>
+      <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 32, lineHeight: 38, letterSpacing: -1.2, fontVariant: ["tabular-nums"] }}>{n}</Text>
       <Label>{label}</Label>
     </View>
   );
-
   return (
-    <Page standalone>
-      <Title accent={t("Sync")}>{t("Sheet")}</Title>
-      <Body muted>{shop.name}</Body>
+    <Page refresh={load} footer={status && (ready > 0 || incoming > 0) ? <>
+      {ready > 0 && <Button label={t("Send {count} tracking numbers", { count: send })} onPress={() => { key.current = uuid(); setConfirm("send"); }} />}
+      {incoming > 0 && <Button label={t("Add {count} orders to the sheet", { count: incoming })} kind={ready > 0 ? "quiet" : "primary"} onPress={() => { key.current = uuid(); setConfirm("import"); }} />}
+    </> : undefined}>
+      <Title>Sheet Sync</Title>
+      {sheets && sheets.sheets.length > 1 && <Strip>{sheets.sheets.map((item) => <Choice key={item.sheet_id} label={item.name} on={sheet === item.sheet_id} onPress={() => setSheet(item.sheet_id)} />)}</Strip>}
       {error && <Failure error={error} retry={() => { setError(null); void load(); }} />}
-      {sheets && sheets.sheets.length === 0 && <Card><Body>{t("No sheet is linked to this shop yet. Link one on starscale.app, Sheet Sync.")}</Body></Card>}
-      {sheets && sheets.sheets.length > 1 && <Row>{sheets.sheets.map((item) => <Choice key={item.sheet_id} label={`${item.name}`} on={sheet === item.sheet_id} onPress={() => setSheet(item.sheet_id)} />)}</Row>}
-      {sheets && sheet && !sheets.sheets.find((item) => item.sheet_id === sheet)?.ready_to_use && <Card><Body>{t("Finish this sheet's columns on starscale.app first.")}</Body></Card>}
-      {result ? <Card style={{ borderColor: colors.ok }}><Text style={{ color: colors.ok, fontFamily: font.bold, fontSize: 16 }}>{result}</Text></Card> : null}
-      {busy && !status && <Body muted>{t("Loading…")}</Body>}
-
-      {status && (
-        <>
-          <Card>
-            <Label>{t("AutoShip")}</Label>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 18 }}>
-              {pill(status.counts.ready, t("Ready"), colors.ok)}
-              {pill(status.counts.review, t("To check"), colors.warn)}
-              {pill(status.counts.already_shipped, t("Shipped"), colors.blue)}
-              {pill(status.counts.no_tracking, t("No tracking"), colors.muted)}
-            </View>
-            {status.warning && <Body muted>{status.warning}</Body>}
-            <Body muted>{t("Orders marked 'to check' (two numbers, possible China, not approved) are never sent from here.")}</Body>
-            <Button label={ready ? t("Send {count} tracking numbers", { count: Math.min(ready, 100) }) : t("Nothing ready to send")} disabled={!ready} onPress={() => { key.current = uuid(); setConfirm("send"); }} />
-          </Card>
-
-          <Card>
-            <Label>{t("New orders for the sheet")}</Label>
-            <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 26, letterSpacing: -0.8 }}>{incoming}</Text>
-            {preview?.orders.slice(0, 6).map((order) => (
-              <Text key={order.order_id} numberOfLines={1} style={{ color: colors.muted, fontFamily: font.regular, fontSize: 13 }}>#{order.order_id} · {order.quantity}× {order.item}</Text>
-            ))}
-            {incoming > 6 && <Body muted>{t("and {count} more", { count: incoming - 6 })}</Body>}
-            <Button label={incoming ? t("Add {count} orders to the sheet", { count: incoming }) : t("Sheet is up to date")} kind="quiet" disabled={!incoming} onPress={() => { key.current = uuid(); setConfirm("import"); }} />
-          </Card>
-
-          {status.orders_listed.length > 0 && (
-            <Card>
-              <Label>{t("To look at")}</Label>
-              {status.orders_listed.filter((item) => item.status !== "ready").slice(0, 12).map((item) => (
-                <View key={item.order} style={{ borderTopWidth: 1, borderColor: colors.rule, paddingTop: 8 }}>
-                  <Text style={{ color: colors.ink, fontFamily: font.bold }}>#{item.order} · {item.status === "review" ? t("To check") : item.status === "no_tracking" ? t("No tracking") : item.status}</Text>
-                  {item.reason ? <Body muted>{item.reason}</Body> : null}
-                </View>
-              ))}
-            </Card>
-          )}
-        </>
-      )}
-      <Button label={t("Back")} kind="quiet" onPress={() => router.back()} />
+      {sheets && sheets.sheets.length === 0 && <Empty text={t("No sheet is linked to this shop yet. Link one on starscale.app, Sheet Sync.")} />}
+      {sheets && sheet && !usable && <Body>{t("Finish this sheet's columns on starscale.app first.")}</Body>}
+      {result ? <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: colors.ok, padding: 16 }}><Icon name="check" color={colors.ok} /><Text style={{ flex: 1, color: colors.ok, fontFamily: font.bold, fontSize: 16, lineHeight: 22 }}>{result}</Text></View> : null}
+      {!status && !error && (!sheets || (sheet && usable)) && <Bones />}
+      {status && <>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 10 }}>
+          {figure(status.counts.ready, t("Ready"), colors.ok)}{figure(status.counts.review, t("To check"), colors.warn)}{figure(status.counts.already_shipped, t("Shipped"), colors.blue)}{figure(status.counts.no_tracking, t("No tracking"), colors.muted)}
+        </View>
+        {status.warning && <Body muted>{status.warning}</Body>}
+        {!ready && !incoming && <Body muted>{t("Everything is up to date.")}</Body>}
+        {incoming > 0 && <><Head>{t("New orders for the sheet")}</Head><View>{preview?.orders.slice(0, 6).map((order, index) => <Line key={order.order_id} first={!index} title={order.item} text={`#${order.order_id}`} value={`${order.quantity}×`} />)}</View>{incoming > 6 && <Body muted>{t("and {count} more", { count: incoming - 6 })}</Body>}</>}
+        {look.length > 0 && <><Head>{t("To look at")}</Head><View>{look.slice(0, 12).map((item, index) => <Line key={item.order} first={!index} title={`#${item.order}`} text={item.reason} value={item.status === "review" ? t("To check") : item.status === "no_tracking" ? t("No tracking") : item.status} tone={item.status === "review" ? colors.warn : undefined} />)}</View><Body muted>{t("Orders marked 'to check' (two numbers, possible China, not approved) are never sent from here.")}</Body></>}
+      </>}
 
       <Confirm
         visible={confirm === "send"}

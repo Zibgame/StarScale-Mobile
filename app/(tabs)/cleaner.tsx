@@ -3,10 +3,9 @@ import { fetch as streamFetch } from "expo/fetch";
 import * as FileSystem from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library";
-import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
-import { Body, Button, Card, Choice, Label, Page, Row, Title } from "@/components/ui";
+import { Image, Text, View } from "react-native";
+import { Body, Button, Choice, Head, Page, Row, Title } from "@/components/ui";
 import { authHeader } from "@/lib/api";
 import { API } from "@/lib/config";
 import { font, usePrefs } from "@/lib/prefs";
@@ -16,14 +15,13 @@ type Profile = (typeof profiles)[number];
 type Item = { uri: string; name: string; state: "waiting" | "working" | "done" | "failed"; note?: string };
 
 export default function CleanDrop() {
-  const { t, colors } = usePrefs();
-  const router = useRouter();
+  const { t, colors, buzz } = usePrefs();
   const [profile, setProfile] = useState<Profile>("balanced");
   const [items, setItems] = useState<Item[]>([]);
   const [running, setRunning] = useState(false);
   useEffect(() => { void AsyncStorage.getItem("cleandrop-profile").then((value) => { if (profiles.includes(value as Profile)) setProfile(value as Profile); }); }, []);
   const choose = (next: Profile) => { setProfile(next); void AsyncStorage.setItem("cleandrop-profile", next); };
-  const label = (item: Profile) => ({ light: t("Light"), balanced: t("Balanced"), aggressive: t("Aggressive"), max: t("Maximum") })[item];
+  const label = (item: Profile) => ({ light: t("Gentle"), balanced: t("Balanced"), aggressive: t("Aggressive"), max: t("Maximum") })[item];
   const update = (index: number, change: Partial<Item>) => setItems((before) => before.map((item, at) => (at === index ? { ...item, ...change } : item)));
 
   async function pick() {
@@ -52,32 +50,25 @@ export default function CleanDrop() {
         update(index, { state: "failed", note: (failure as Error).message });
       }
     }
-    setRunning(false);
+    setRunning(false); buzz("done");
   }
 
-  const done = items.filter((item) => item.state === "done").length;
+  const done = items.filter((item) => item.state === "done").length, over = items.length > 0 && done === items.length;
   return (
-    <Page standalone>
-      <Title accent={t("Drop")}>{t("Clean")}</Title>
+    <Page footer={<Button label={!items.length || over ? t("Choose images") : t("Clean {count} images", { count: items.length - done })} busy={running} onPress={!items.length || over ? pick : run} />}>
+      <Title>CleanDrop</Title>
       <Body muted>{t("Removes what identifies an image, then saves the clean copy to your gallery.")}</Body>
-      <Card>
-        <Label>{t("Profile")}</Label>
-        <Row>{profiles.map((item) => <Choice key={item} label={label(item)} on={profile === item} onPress={() => choose(item)} />)}</Row>
-      </Card>
-      <Card>
-        <Label>{t("Images")}</Label>
-        <Button label={items.length ? t("Change images") : t("Choose images")} kind="quiet" onPress={pick} disabled={running} />
-        {items.map((item, index) => (
-          <View key={item.uri} style={{ flexDirection: "row", gap: 10, borderTopWidth: 1, borderColor: colors.rule, paddingTop: 8 }}>
-            <Text numberOfLines={1} style={{ flex: 1, color: colors.ink, fontFamily: font.medium }}>{item.name}</Text>
-            <Text style={{ color: item.state === "done" ? colors.ok : item.state === "failed" ? colors.danger : colors.muted, fontFamily: font.bold }}>
-              {item.state === "done" ? t("Saved") : item.state === "working" ? t("Working…") : item.state === "failed" ? item.note : t("Waiting")}
-            </Text>
+      <Head>{t("Profile")}</Head>
+      <Row>{profiles.map((item) => <Choice key={item} label={label(item)} on={profile === item} onPress={() => choose(item)} />)}</Row>
+      {items.length > 0 && <>
+        <Head side={running || over ? undefined : t("Change images")} onSide={() => void pick()}>{t("Images")}</Head>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{items.map((item) => (
+          <View key={item.uri} accessible accessibilityLabel={item.name} style={{ width: "31%", gap: 6 }}>
+            <Image source={{ uri: item.uri }} style={{ width: "100%", aspectRatio: 1, opacity: item.state === "done" ? 1 : 0.6 }} />
+            <Text style={{ color: item.state === "done" ? colors.ok : item.state === "failed" ? colors.danger : colors.muted, fontFamily: font.bold, fontSize: 14 }}>{item.state === "done" ? t("Saved") : item.state === "working" ? t("Working…") : item.state === "failed" ? item.note : t("Waiting")}</Text>
           </View>
-        ))}
-        <Button label={items.length ? t("Clean {count} images", { count: items.length - done }) : t("Choose images first")} disabled={!items.length || items.length === done} busy={running} onPress={run} />
-      </Card>
-      <Button label={t("Back")} kind="quiet" onPress={() => router.back()} />
+        ))}</View>
+      </>}
     </Page>
   );
 }

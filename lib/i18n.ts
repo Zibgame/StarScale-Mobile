@@ -1,3 +1,5 @@
+import { more } from "./i18n-more";
+import { second } from "./i18n-v2";
 // English is the source language. Dates and amounts follow the language shown (Intl). The web app's five other languages are
 // ported here screen by screen: until a text has its translation, English is shown.
 export const locales = ["en", "fr", "es", "de", "it", "pt"] as const;
@@ -366,14 +368,23 @@ const fr: Record<string, string> = {
  "Put this listing on sale?": "Mettre cette annonce en vente ?",
  "Etsy charges ${amount} to {shop} for this listing.": "Etsy facture {amount} $ à {shop} pour cette annonce."
 };
-import { more } from "./i18n-more";
-const column = (index: number) => Object.fromEntries(Object.entries(more).map(([key, row]) => [key, row[index]!]));
-const tables: Partial<Record<Locale, Record<string, string>>> = { fr, es: column(0), de: column(1), it: column(2), pt: column(3) };
+const newer = (index: number) => Object.fromEntries(Object.entries(second).map(([key, row]) => [key, row[index]!]));
+const column = (index: number) => ({ ...Object.fromEntries(Object.entries(more).map(([key, row]) => [key, row[index]!])), ...newer(index + 1) });
+const tables: Partial<Record<Locale, Record<string, string>>> = { fr: { ...fr, ...newer(0) }, es: column(0), de: column(1), it: column(2), pt: column(3) };
 
 export function translate(locale: Locale, text: string, params?: Record<string, string | number>) {
   const found = (tables[locale]?.[text] ?? text);
   return params ? found.replace(/\{(\w+)\}/g, (_, key) => String(params[key] ?? `{${key}}`)) : found;
 }
 
-export const money = (locale: Locale, value: number, currency: string) => new Intl.NumberFormat(locale, { style: "currency", currency }).format(value);
+// Making a formatter costs a few milliseconds on a phone: each one is made once.
+const formats = new Map<string, Intl.NumberFormat>();
+const number = (locale: Locale, options: Intl.NumberFormatOptions) => { const key = locale + JSON.stringify(options); let one = formats.get(key); if (!one) { one = new Intl.NumberFormat(locale, options); formats.set(key, one); } return one; };
+export const money = (locale: Locale, value: number, currency: string) => number(locale, { style: "currency", currency }).format(value);
+/** Without cents from a thousand up: the figure stays readable at a glance. */
+export const bigMoney = (locale: Locale, value: number, currency: string) => number(locale, { style: "currency", currency, ...(Math.abs(value) >= 1000 ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}) }).format(value);
+/** Never with cents: for lists where each amount is only compared with the next. */
+export const roundMoney = (locale: Locale, value: number, currency: string) => number(locale, { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+export const count = (locale: Locale, value: number, digits = 0) => number(locale, { maximumFractionDigits: digits }).format(value);
+export const percent = (locale: Locale, value: number) => number(locale, { style: "percent", signDisplay: "exceptZero", maximumFractionDigits: Math.abs(value) < 0.1 ? 1 : 0 }).format(value);
 export const day = (locale: Locale, date: Date) => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(date);

@@ -7,7 +7,7 @@ let token: string | null = null;
 let onUnauthorized: () => void = () => {};
 
 export const setUnauthorizedHandler = (handler: () => void) => { onUnauthorized = handler; };
-export async function loadToken() { token = await SecureStore.getItemAsync(KEY); return token; }
+export async function loadToken() { if (process.env.EXPO_PUBLIC_DEMO === "1") return (token = "demo"); token = await SecureStore.getItemAsync(KEY); return token; }
 export async function saveToken(value: string | null) {
   token = value;
   if (value) await SecureStore.setItemAsync(KEY, value); else await SecureStore.deleteItemAsync(KEY);
@@ -24,6 +24,7 @@ export class ApiError extends Error {
 type Options = { method?: string; body?: unknown; form?: FormData; key?: string; signal?: AbortSignal };
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
+  if (process.env.EXPO_PUBLIC_DEMO === "1") { const { demo } = await import("./demo"); return (await demo(path, options)) as T; }
   const headers: Record<string, string> = { accept: "application/json", "accept-language": language };
   if (token) headers.authorization = `Bearer ${token}`;
   if (options.key) headers["idempotency-key"] = options.key;

@@ -3,10 +3,14 @@
 Native Android and iOS app for StarScale (React Native, Expo, TypeScript, Expo Router). The website and the backend stay in the StarScale repository.
 
 ## What it does
-- **Today**, **Tools** and **Settings** tabs; the active shop and the notification history on top.
-- **Product ideas** (`app/ideas.tsx`, `app/idea.tsx`): search, scroll, save. The saved lists are those of the web account, one per shop.
-- **StarFlow** (`app/flows.tsx`, `app/flow.tsx`): launch a flow from a product, follow it, stop it, try it again, answer it.
-- **Create a listing** (`app/create.tsx`, `app/listing.tsx`): a design and a template become an Etsy draft; publishing asks first.
+- **What the site does and what the phone does**: `docs/WEB_AND_PHONE.md`, updated with each feature.
+- **Pages**: `app/(tabs)`; the bar at the bottom shows the ones chosen in Settings, `lib/places.ts` lists them all.
+- **Home and Insights**: `components/stage.tsx` (figures) and `components/chart.tsx` (the curve). Moving pictures go through `components/shader.tsx`:
+  drawn by the graphics chip, stopped off screen and when motion is off. Never a web view.
+- **Settings**: kept on the account by the server, so an assistant can change them (`lib/prefs.tsx`, `lib/settings-rules.ts`).
+- **Sounds**: original, made by `node scripts/make-tones.mjs` into `assets/tones`; the app installs them on the phone when they are chosen.
+- **Texts**: English in the code, five translations in `lib/i18n*.ts`. `node scripts/check-texts.mjs` lists what is missing.
+- **Demo**: `EXPO_PUBLIC_DEMO=1` answers with invented data (`lib/demo.ts`), to look at the screens without an account.
 - Everything goes through `/api/mobile/v1` of the StarScale repository. The phone never talks to Etsy itself.
 - JavaScript-only changes reach the phone with `infra/publish-mobile-update.mjs` of the StarScale repository.
 

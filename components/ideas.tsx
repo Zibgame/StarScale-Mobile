@@ -28,8 +28,8 @@ export const Tile = memo(function Tile({ item, saved, onOpen, onSave }: { item: 
           <Text numberOfLines={1} style={{ color: colors.muted, fontFamily: font.regular, fontSize: 13 }}>{item.title}</Text>
         </View>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={saved ? t("Remove from saved") : t("Save this product")} accessibilityState={{ selected: saved }} onPress={() => onSave(item)} style={{ position: "absolute", top: 0, right: 0, width: 48, height: 48, alignItems: "center", justifyContent: "center", backgroundColor: saved ? "#2047FD" : "rgba(5,10,34,.62)" }}>
-        <Heart on={saved} color="#FFFFFF" />
+      <Pressable accessibilityRole="button" accessibilityLabel={saved ? t("Remove from saved") : t("Save this product")} accessibilityState={{ selected: saved }} onPress={() => onSave(item)} style={{ position: "absolute", top: 0, right: 0, width: 48, height: 48, alignItems: "center", justifyContent: "center", backgroundColor: saved ? colors.blue : "rgba(5,10,34,.62)" }}>
+        <Heart on={saved} color={saved ? colors.onBlue : "#FFFFFF"} />
       </Pressable>
     </View>
   );
@@ -82,7 +82,7 @@ export function UseSheet({ visible, shop, flows, photos, canCreate, onLaunch, on
                     return (
                       <Pressable key={path} accessibilityRole="checkbox" accessibilityLabel={t("Image {count}", { count: index + 1 })} accessibilityState={{ checked: on, disabled: !on && picked.length >= 4 }} disabled={!on && picked.length >= 4} onPress={() => setPicked((now) => now.includes(path) ? now.filter((item) => item !== path) : now.length < 4 ? [...now, path] : now)} style={{ width: "31%", aspectRatio: 1, borderWidth: 3, borderColor: on ? colors.blue : "transparent", opacity: !on && picked.length >= 4 ? 0.4 : 1 }}>
                         <Image source={{ uri: marketShot(path), headers: authHeader() }} style={{ flex: 1, backgroundColor: "#050A22" }} />
-                        {on && <View style={{ position: "absolute", top: 0, right: 0, width: 26, height: 26, alignItems: "center", justifyContent: "center", backgroundColor: "#2047FD" }}><Text style={{ color: "#fff", fontFamily: font.bold, fontSize: 14 }}>{picked.indexOf(path) + 1}</Text></View>}
+                        {on && <View style={{ position: "absolute", top: 0, right: 0, width: 26, height: 26, alignItems: "center", justifyContent: "center", backgroundColor: colors.blue }}><Text style={{ color: colors.onBlue, fontFamily: font.bold, fontSize: 14 }}>{picked.indexOf(path) + 1}</Text></View>}
                       </Pressable>
                     );
                   })}

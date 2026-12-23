@@ -1,46 +1,57 @@
-// What the person chose for alerts: a tone, vibration, and which shops notify. Kept on the phone and mirrored to the server,
-// which needs the tone and language to address the right Android channel and to word the push.
+// The sounds of alerts on THIS phone: the files installed on it, and what one shop was given of its own. What rings for every shop is a
+// setting of the account (lib/prefs.tsx). Both are told to the server, which chooses the Android channel of each push.
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { api, hasToken } from "./api";
+import { BUILT_IN, EXTRA_SOUNDS, type Alert, type AppSettings, type ExtraSound } from "./settings-rules";
 
-export const tones = ["kaching", "aurora", "pulse", "glass", "drop", "beam", "system", "silent"] as const;
+export const tones = BUILT_IN;
 export type Tone = (typeof tones)[number] | "custom" | `srv:${string}`;
 export type CustomTone = { id: string; uri: string; name: string };
 export type Kind = "sale" | "tracking";
-export type AlertPrefs = { enabled: Record<Kind, boolean>; sounds: Record<Kind, Tone>; vibrate: Record<Kind, boolean>; shops: Record<string, Partial<Record<Kind, boolean>> & { tones?: Partial<Record<Kind, Tone>> }>; hideAmount: boolean; customTone?: CustomTone; installed?: Record<string, CustomTone & { version: number }> };
-export const defaults: AlertPrefs = { enabled: { sale: true, tracking: true }, sounds: { sale: "kaching", tracking: "pulse" }, vibrate: { sale: true, tracking: true }, shops: {}, hideAmount: false };
+type Installed = Record<string, CustomTone & { version: number }>;
+export type AlertPrefs = { shops: Record<string, Partial<Record<Kind, boolean>> & { tones?: Partial<Record<Kind, Tone>> }>; customTone?: CustomTone; installed?: Installed };
+/** What the versions before the settings of the account kept here too. */
+type Old = AlertPrefs & { enabled?: Record<Kind, boolean>; sounds?: Record<Kind, string>; vibrate?: Record<Kind, boolean> };
 
-let cached: AlertPrefs | null = null;
-export async function readAlertPrefs(): Promise<AlertPrefs> {
-  if (cached) return cached;
-  const raw = await AsyncStorage.getItem("alert-prefs");
-  cached = raw ? { ...defaults, ...(JSON.parse(raw) as Partial<AlertPrefs>) } : defaults;
-  return cached;
+let prefs: AlertPrefs = { shops: {} }, ready: Promise<Old | null> | null = null;
+const listeners = new Set<() => void>();
+const load = () => (ready ??= AsyncStorage.getItem("alert-prefs").then((raw) => {
+  const old = raw ? (JSON.parse(raw) as Old) : null;
+  if (old) { prefs = { ...old, shops: old.shops ?? {} }; listeners.forEach((tell) => tell()); }
+  return old;
+}));
+export const oldAlertPrefs = load;
+export const readAlertPrefs = async () => { await load(); return prefs; };
+export const updateAlertPrefs = (change: (before: AlertPrefs) => AlertPrefs) => {
+  prefs = change(prefs);
+  void AsyncStorage.setItem("alert-prefs", JSON.stringify(prefs));
+  listeners.forEach((tell) => tell());
+};
+export function useAlertPrefs() {
+  const now = useSyncExternalStore((tell) => { listeners.add(tell); return () => listeners.delete(tell); }, () => prefs);
+  return { prefs: now, update: updateAlertPrefs };
 }
 
-export async function syncAlertPrefs(prefs: AlertPrefs, lang: string) {
+const isExtra = (sound: string): sound is ExtraSound => Object.hasOwn(EXTRA_SOUNDS, sound);
+/** The name a sound of the settings has on this phone; the closest built-in one while it is not installed. */
+export function toneOf(at: AlertPrefs, sound: string): Tone {
+  if (isExtra(sound)) return at.installed?.[EXTRA_SOUNDS[sound].id] ? `srv:${EXTRA_SOUNDS[sound].id}` : EXTRA_SOUNDS[sound].like;
+  if (sound === "device") return at.customTone ? "custom" : "aurora";
+  if (sound.startsWith("srv:")) return at.installed?.[sound.slice(4)] ? (sound as Tone) : "aurora";
+  return sound as Tone;
+}
+export const toneFor = (at: AlertPrefs, settings: AppSettings, shop: string | undefined, kind: Kind): Tone => (shop && at.shops[shop]?.tones?.[kind]) || toneOf(at, settings.alerts[kind].sound);
+/** The installed file behind a tone (undefined for the built-in ones). */
+export const customFor = (at: AlertPrefs, tone: Tone): CustomTone | undefined => (tone === "custom" ? at.customTone : tone.startsWith("srv:") ? at.installed?.[tone.slice(4)] : undefined);
+export const shopWants = (at: AlertPrefs, settings: AppSettings, shop: string, kind: Kind) => settings.alerts[kind].on && at.shops[shop]?.[kind] !== false;
+
+/** Tells the server what this phone can play. The lines of the account are repeated for a server that would not know them. */
+export async function syncAlertPrefs(settings: AppSettings) {
   if (!hasToken()) return;
-  await api("/api/mobile/v1/device", { method: "PUT", body: { prefs: { shops: prefs.shops, lang, sounds: prefs.sounds, vibrate: prefs.vibrate, enabled: prefs.enabled, customToneId: prefs.customTone?.id, installed: Object.fromEntries(Object.entries(prefs.installed ?? {}).map(([key, value]) => [key, value.id])) } } }).catch(() => undefined);
+  const now = await readAlertPrefs(), line = <T,>(of: (kind: Alert) => T) => ({ sale: of("sale"), tracking: of("tracking") });
+  await api("/api/mobile/v1/device", { method: "PUT", body: { prefs: {
+    shops: now.shops, lang: settings.language, sounds: line((kind) => toneOf(now, settings.alerts[kind].sound)), vibrate: line((kind) => settings.alerts[kind].vibrate), enabled: line((kind) => settings.alerts[kind].on),
+    customToneId: now.customTone?.id, installed: Object.fromEntries(Object.entries(now.installed ?? {}).map(([key, value]) => [key, value.id])),
+  } } }).catch(() => undefined);
 }
-
-export function useAlertPrefs(lang: string) {
-  const [prefs, setPrefs] = useState<AlertPrefs>(defaults);
-  useEffect(() => { void readAlertPrefs().then(setPrefs); }, []);
-  const update = useCallback((change: (before: AlertPrefs) => AlertPrefs) => {
-    setPrefs((before) => {
-      const next = change(before);
-      cached = next;
-      void AsyncStorage.setItem("alert-prefs", JSON.stringify(next));
-      void syncAlertPrefs(next, lang);
-      return next;
-    });
-  }, [lang]);
-  return { prefs, update };
-}
-
-export const toneFor = (prefs: AlertPrefs, shop: string | undefined, kind: Kind): Tone => (shop && prefs.shops[shop]?.tones?.[kind]) || prefs.sounds[kind];
-/** The installed sound behind a "custom" or catalogue tone (undefined for the built-in ones). */
-export const customFor = (prefs: AlertPrefs, tone: Tone): CustomTone | undefined => (tone === "custom" ? prefs.customTone : tone.startsWith("srv:") ? prefs.installed?.[tone.slice(4)] : undefined);
-
-export const shopWants = (prefs: AlertPrefs, shop: string, kind: Kind) => prefs.enabled[kind] !== false && prefs.shops[shop]?.[kind] !== false;

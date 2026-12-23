@@ -1,10 +1,11 @@
 import * as FileSystem from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library";
-import { useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useIsFocused } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import { Image, Text, View } from "react-native";
-import { Body, Button, Card, Choice, Confirm, Failure, Label, Page, Row, Title } from "@/components/ui";
+import { Icon } from "@/components/icons";
+import { Body, Bones, Button, Card, Choice, Confirm, Empty, Failure, Head, Page, Row, Strip, Tap, Title } from "@/components/ui";
 import { api, ApiError, authHeader } from "@/lib/api";
 import { API } from "@/lib/config";
 import { font, usePrefs } from "@/lib/prefs";
@@ -14,17 +15,20 @@ import { uuid } from "@/lib/uuid";
 
 type State = { balance: number; cost_per_image: number; model: string; sets: { id: string; name: string; images: number }[]; jobs: { id: string; state: string; error: string | null; output: string | null; batch: string | null }[] };
 
-export default function AiListings() {
+/** The photos of a photo set, made with other textures, saved to the phone. */
+export default function Photos() {
   const { t, colors } = usePrefs();
   const { shop } = useShops();
-  const router = useRouter();
-  const state = useData<State>(shop ? `/api/mobile/v1/ai?shop=${shop.id}` : null, 6000);
+  const focused = useIsFocused();
+  const state = useData<State>(shop ? `/api/mobile/v1/ai?shop=${shop.id}` : null, focused ? 8_000 : 0);
   const [set, setSet] = useState<string | null>(null);
   const [textures, setTextures] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [problem, setProblem] = useState<ApiError | null>(null);
   const [runs, setRuns] = useState<string[]>([]);
   const [saved, setSaved] = useState("");
+  // What was chosen belongs to one shop.
+  useEffect(() => { setSet(null); setTextures([]); setRuns([]); setSaved(""); setProblem(null); keys.current = []; }, [shop?.id]);
   // Request keys are made when the textures are chosen: confirming twice can only ever start the same runs once.
   const keys = useRef<string[]>([]);
 
@@ -82,42 +86,36 @@ export default function AiListings() {
     setSaved(t("{count} photos saved to the gallery.", { count: saved }));
   }
 
+  const progress = mine.length ? count("done") / mine.length : 0;
   return (
-    <Page standalone refresh={() => void state.refresh()}>
-      <Title accent={t("Listings")}>{t("AI")}</Title>
-      <Body muted>{shop?.name}</Body>
-      {state.error && !data && <Failure error={state.error} retry={() => void state.refresh()} />}
-      {data && data.sets.length === 0 && <Card><Body>{t("This shop has no photo set yet. Build one on starscale.app, AI Listings.")}</Body></Card>}
-      {data && data.sets.length > 0 && (
-        <>
-          <Card>
-            <Label>{t("1 · Photo set")}</Label>
-            <Row>{data.sets.map((item) => <Choice key={item.id} label={`${item.name} · ${item.images}`} on={chosen?.id === item.id} onPress={() => setSet(item.id)} />)}</Row>
-          </Card>
-          <Card>
-            <Label>{t("2 · Textures")}</Label>
-            <Row>{textures.map((asset) => <Image key={asset.uri} source={{ uri: asset.uri }} style={{ width: 64, height: 64 }} />)}</Row>
-            <Button label={textures.length ? t("Change textures") : t("Choose textures")} kind="quiet" onPress={pick} />
-          </Card>
-          <Card>
-            <Label>{t("3 · Cost")}</Label>
-            <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 28, letterSpacing: -0.8 }}>{t("{count} photos", { count: images })} · {t("{count} credits", { count: cost })}</Text>
-            <Body muted>{t("Balance: {count} credits.", { count: data.balance })}</Body>
-            {cost > data.balance && <Text style={{ color: colors.danger, fontFamily: font.bold }}>{t("Not enough credits. Add some on starscale.app.")}</Text>}
-            <Button label={t("Generate")} disabled={!images || cost > data.balance} onPress={() => setConfirm(true)} />
-          </Card>
-        </>
-      )}
+    <Page refresh={state.refresh} footer={data && data.sets.length > 0 ? (
+      <View style={{ gap: 8 }}>
+        {cost > data.balance && <Text style={{ color: colors.danger, fontFamily: font.bold, fontSize: 15 }}>{t("Not enough credits. Add some on starscale.app.")}</Text>}
+        <Button label={!textures.length ? t("Choose textures") : !chosen ? t("Choose a photo set") : `${t("{count} photos", { count: images })} · ${t("{count} credits", { count: cost })}`} disabled={textures.length > 0 && (!images || cost > data.balance)} onPress={textures.length ? () => setConfirm(true) : pick} />
+        <Text style={{ color: colors.muted, fontFamily: font.regular, fontSize: 13, textAlign: "center" }}>{t("Balance: {count} credits.", { count: data.balance })}</Text>
+      </View>
+    ) : undefined}>
+      <Title>{t("Listing photos")}</Title>
+      {!data && (state.error ? <Failure error={state.error} retry={() => void state.refresh()} /> : <Bones />)}
+      {data && data.sets.length === 0 && <Empty text={t("This shop has no photo set yet. Build one on starscale.app, AI Listings.")} />}
+      {data && data.sets.length > 0 && <>
+        <Head side={textures.length ? t("Change textures") : undefined} onSide={() => void pick()}>{t("Textures")}</Head>
+        <Strip gap={10}>
+          {textures.map((asset) => <Image key={asset.uri} source={{ uri: asset.uri }} style={{ width: 116, height: 116 }} />)}
+          {!textures.length && <Tap label={t("Choose textures")} onPress={() => void pick()} style={{ width: 116, height: 116, alignItems: "center", justifyContent: "center", backgroundColor: colors.blue }}><Icon name="create" color={colors.onBlue} size={40} /></Tap>}
+        </Strip>
+        <Head>{t("Photo set")}</Head>
+        <Row>{data.sets.map((item) => <Choice key={item.id} label={`${item.name} · ${t("{count} photos", { count: item.images })}`} on={chosen?.id === item.id} onPress={() => setSet(item.id)} />)}</Row>
+      </>}
       {problem && <Failure error={problem} retry={() => setProblem(null)} />}
       {data && (mine.length > 0 || runs.length > 0) && (
         <Card>
-          <Label>{t("Progress")}</Label>
-          <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 20 }}>{t("{done} done · {active} in progress · {failed} failed", { done: count("done"), active: count("active"), failed: count("failed") })}</Text>
+          <Text accessibilityLiveRegion="polite" style={{ color: colors.ink, fontFamily: font.bold, fontSize: 20, lineHeight: 26 }}>{t("{done} done · {active} in progress · {failed} failed", { done: count("done"), active: count("active"), failed: count("failed") })}</Text>
+          <View style={{ height: 8, backgroundColor: colors.rule }}><View style={{ height: 8, width: `${progress * 100}%`, backgroundColor: colors.blue }} /></View>
           <Button label={t("Save finished photos to the gallery")} kind="quiet" disabled={count("done") === 0} onPress={save} />
           {saved ? <Body muted>{saved}</Body> : null}
         </Card>
       )}
-      <Button label={t("Back")} kind="quiet" onPress={() => router.back()} />
       <Confirm visible={confirm} title={t("Generate {count} photos?", { count: images })} text={t("This spends {count} credits from your balance on {shop}. Credits of failed photos are refunded.", { count: cost, shop: shop?.name ?? "" })} action={t("Spend {count} credits", { count: cost })} onCancel={() => setConfirm(false)} onConfirm={start} />
     </Page>
   );

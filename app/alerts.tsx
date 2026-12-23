@@ -1,147 +1,121 @@
-import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Switch, Text, View } from "react-native";
-import { Body, Button, Card, Choice, Label, Page, Row, Title } from "@/components/ui";
-import { canImportTone, channelReport, enablePush, importTone, installServerTone, preview, testLocal } from "@/lib/alerts";
-import { useData } from "@/lib/useData";
-import { customFor, tones, useAlertPrefs, type Kind, type Tone } from "@/lib/alertPrefs";
+import { Linking, ScrollView, Text, View } from "react-native";
+import { Icon } from "@/components/icons";
+import { Body, Button, Choice, Head, Line, Page, Row, Sheet, Tap, Title, Toggle } from "@/components/ui";
+import { canImportTone, enablePush, importTone, installServerTone, preview, readySounds, testLocal } from "@/lib/alerts";
+import { customFor, toneOf, useAlertPrefs, type Kind, type Tone } from "@/lib/alertPrefs";
 import { font, usePrefs } from "@/lib/prefs";
+import { ALERTS, BUILT_IN, EXTRA_SOUNDS, type Alert } from "@/lib/settings-rules";
+import { alertNames, soundNames } from "@/lib/settings-words";
 import { useShops } from "@/lib/shops";
+import { useData } from "@/lib/useData";
 
-/** Everything about alerts in one place: a tone and vibration per type, then a different tone (or none) for each shop. */
+type Option = { value: string; label: string; server?: { id: string; ext: string; version: number } };
+/** What a sound is chosen for: every shop, or one of them. */
+type For = { alert: Alert; shop?: string };
+
+/** When the phone rings, how, and when it keeps quiet. Touching a sound plays it. */
 export default function Alerts() {
-  const { t, colors, locale } = usePrefs();
+  const { t, colors, settings, set, buzz } = usePrefs();
   const { shops } = useShops();
-  const router = useRouter();
-  const { prefs, update } = useAlertPrefs(locale);
-  const [push, setPush] = useState<"unknown" | "ok" | "denied" | "unavailable">("unknown");
-  const [message, setMessage] = useState("");
-  const [scope, setScope] = useState<string>("all");
-  const [report, setReport] = useState("");
+  const { prefs, update } = useAlertPrefs();
+  const [push, setPush] = useState<"unknown" | "ok" | "denied" | "unavailable">("unknown"), [message, setMessage] = useState(""), [choosing, setChoosing] = useState<For | null>(null), [scope, setScope] = useState("all");
   useEffect(() => { void enablePush().then(setPush); }, []);
-  useEffect(() => { void channelReport("sale", prefs.sounds.sale, prefs.vibrate.sale, customFor(prefs, prefs.sounds.sale)).then(setReport); }, [prefs.sounds.sale, prefs.vibrate.sale]);
   const catalog = useData<{ tones: { id: string; name: string; key: string | null; ext: string | null; version: number }[] }>("/api/mobile/v1/tones");
-  const builtInNames: Record<string, string> = { kaching: "Ka-ching", aurora: "Aurora", pulse: "Pulse", glass: "Glass", drop: "Drop", beam: "Beam" };
-  // The list comes from the control room (names, additions, removals); the built-in list only stands in while it cannot be read.
-  type Option = { value: Tone; label: string; serverId?: string; ext?: string; version?: number };
+  // The names, additions and removals of the control room, then the sounds that came with this version.
   const options: Option[] = [
-    ...(catalog.data
-      ? catalog.data.tones.map((tone): Option => (tone.key ? { value: tone.key as Tone, label: tone.name } : { value: `srv:${tone.id.replace(/-/g, "")}`, label: tone.name, serverId: tone.id, ext: tone.ext ?? "mp3", version: tone.version }))
-      : tones.filter((tone) => tone !== "system" && tone !== "silent").map((tone): Option => ({ value: tone, label: builtInNames[tone] ?? tone }))),
-    { value: "system", label: t("System sound") },
-    { value: "silent", label: t("Silent") },
-    ...(canImportTone && prefs.customTone ? [{ value: "custom" as Tone, label: t("Custom sound") }] : []),
+    ...(catalog.data ? catalog.data.tones.map((tone): Option => (tone.key ? { value: tone.key, label: tone.name } : { value: `srv:${tone.id.replace(/-/g, "")}`, label: tone.name, server: { id: tone.id, ext: tone.ext ?? "mp3", version: tone.version } })) : BUILT_IN.filter((tone) => tone !== "system" && tone !== "silent").map((tone): Option => ({ value: tone, label: soundNames[tone]! }))),
+    ...(canImportTone ? Object.keys(EXTRA_SOUNDS).map((tone): Option => ({ value: tone, label: t(soundNames[tone]!) })) : []),
+    ...(canImportTone && prefs.customTone ? [{ value: "device", label: prefs.customTone.name }] : []),
+    { value: "system", label: t("System sound") }, { value: "silent", label: t("Silent") },
   ];
-  /** Picks a tone; a catalogue tone is downloaded and installed on this phone the first time (or when the owner changed the file). */
-  const choose = async (option: Option, vibrate: boolean, apply: (value: Tone) => void) => {
-    let installed = customFor(prefs, option.value);
-    if (option.serverId) {
+  const nameOf = (sound: string) => options.find((option) => option.value === (sound === "custom" ? "device" : sound))?.label ?? t(soundNames[sound] ?? "Catalogue sound");
+  /** Sounds of one shop are kept under the name they have on this phone. */
+  const own = choosing?.shop ? prefs.shops[choosing.shop]?.tones?.[choosing.alert as Kind] : undefined;
+  const local = (sound: string) => (sound === "device" ? "custom" : Object.hasOwn(EXTRA_SOUNDS, sound) ? `srv:${EXTRA_SOUNDS[sound as keyof typeof EXTRA_SOUNDS].id}` : sound) as Tone;
+  const setShop = (shop: string, change: Partial<(typeof prefs.shops)[string]>) => { update((before) => ({ ...before, shops: { ...before.shops, [shop]: { ...before.shops[shop], ...change } } })); void readySounds(settings); };
+
+  async function choose(option: Option) {
+    if (!choosing) return;
+    const { alert, shop } = choosing;
+    setMessage("");
+    if (option.server) {
       const key = option.value.slice(4);
-      if (!installed || prefs.installed?.[key]?.version !== option.version) {
+      if (prefs.installed?.[key]?.version !== option.server.version) {
         setMessage(t("Downloading the sound…"));
         try {
-          const fresh = await installServerTone(option.serverId, option.ext ?? "mp3", option.version ?? 0, option.label);
-          if (!fresh) { setMessage(t("This sound needs a newer app version.")); return; }
+          const fresh = await installServerTone(option.server.id, option.server.ext, option.server.version, option.label);
+          if (!fresh) return setMessage(t("This sound needs a newer app version."));
           update((before) => ({ ...before, installed: { ...before.installed, [key]: fresh } }));
-          installed = fresh;
-        } catch {
-          setMessage(t("Could not download the sound. Check the connection."));
-          return;
-        }
+        } catch { return setMessage(t("Could not download the sound. Check the connection.")); }
         setMessage("");
       }
     }
-    apply(option.value);
-    preview(option.value, vibrate, installed);
-  };
-  const kinds: { kind: Kind; title: string }[] = [{ kind: "sale", title: t("Sale alerts") }, { kind: "tracking", title: t("Tracking alerts") }];
+    preview(option.value, settings.alerts[alert].vibrate && settings.haptics, option.value === "device" ? prefs.customTone : option.server ? customFor(prefs, option.value as Tone) : undefined);
+    if (!shop) return set({ [`alerts.${alert}.sound`]: option.value });
+    // One shop only: the sound is installed first, whatever rings for the others.
+    await readySounds({ ...settings, alerts: { ...settings.alerts, [alert]: { ...settings.alerts[alert], sound: option.value } } });
+    setShop(shop, { tones: { ...prefs.shops[shop]?.tones, [alert]: local(option.value) } });
+  }
+  async function test(alert: Alert) {
+    const { sound, vibrate } = settings.alerts[alert], tone = toneOf(prefs, sound);
+    const ok = await testLocal(alert, tone, vibrate, alert === "sale" ? t("New sale · {amount}", { amount: "€32.90" }) : t(alertNames[alert]), t("Test alert: nothing was sent."), customFor(prefs, tone));
+    setMessage(ok ? t("Test sent. It arrives in a second. No sound? Check that Do Not Disturb and silent mode are off.") : t("Allow notifications for StarScale in the phone settings."));
+  }
+  const step = (path: "from" | "to", by: number) => { const [hour, minute] = settings.quiet[path].split(":").map(Number), at = (hour! * 60 + minute! + by + 1440) % 1440; buzz("tick"); set({ [`quiet.${path}`]: `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}` }); };
+  const clock = (path: "from" | "to", label: string) => (
+    <View style={{ flex: 1, borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.card, padding: 12, gap: 4 }}>
+      <Text style={{ color: colors.muted, fontFamily: font.medium, fontSize: 14 }}>{label}</Text>
+      <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 30, letterSpacing: -1, fontVariant: ["tabular-nums"] }}>{settings.quiet[path]}</Text>
+      <View style={{ flexDirection: "row", gap: 8 }}>{([["down", -30], ["up", 30]] as const).map(([icon, by]) => <Tap key={icon} label={`${label} ${by > 0 ? "+" : "−"}30 min`} onPress={() => step(path, by)} style={{ flex: 1, height: 46, borderWidth: 1, borderColor: colors.rule, alignItems: "center", justifyContent: "center" }}><Icon name={icon} color={colors.ink} size={18} /></Tap>)}</View>
+    </View>
+  );
+  const shop = shops.find((one) => one.id === scope), chosen = choosing && (choosing.shop ? own ?? "" : settings.alerts[choosing.alert].sound);
 
   return (
-    <Page standalone>
-      <Title accent={t("alerts")}>{t("Your")}</Title>
-      <Body muted>{push === "ok" ? t("Push alerts are on for this phone.") : push === "denied" ? t("Notifications are blocked. Allow them in the phone settings.") : push === "unavailable" ? t("Remote alerts are not active yet on this build. The tests above still work.") : ""}</Body>
-
-      {report ? <Body muted>{t("Phone check")}: {report}</Body> : null}
-
-      {canImportTone && <Card>
-        <Label>{t("Custom sound")}</Label>
-        {prefs.customTone ? <Text numberOfLines={1} style={{ color: colors.ink, fontFamily: font.bold }}>{prefs.customTone.name}</Text> : <Body muted>{t("Add a sound from your files, then choose it for an alert.")}</Body>}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <View style={{ flex: 1, minWidth: 140 }}>
-            <Button label={t(prefs.customTone ? "Replace sound file" : "Choose sound file")} kind="quiet" onPress={async () => {
-              setMessage("");
-              try {
-                const customTone = await importTone();
-                if (customTone) update((before) => ({ ...before, customTone }));
-              } catch {
-                setMessage(t("Choose an audio file under 10 MB and 30 seconds."));
-              }
-            }} />
+    <Page standalone about={t("Settings")}>
+      <Title>{t("Alerts and sounds")}</Title>
+      {(push === "denied" || push === "unavailable") && <View style={{ borderWidth: 1, borderColor: colors.danger, padding: 16, gap: 12 }}><Text style={{ color: colors.danger, fontFamily: font.bold, fontSize: 16, lineHeight: 22 }}>{push === "denied" ? t("Notifications are blocked. Allow them in the phone settings.") : t("This phone cannot receive alerts right now.")}</Text>{push === "denied" && <Button label={t("Open the phone settings")} kind="quiet" onPress={() => Linking.openSettings()} />}</View>}
+      {shops.length > 1 && <Row><Choice label={t("All shops")} on={!shop} onPress={() => setScope("all")} />{shops.map((one) => <Choice key={one.id} label={one.name} on={scope === one.id} onPress={() => setScope(one.id)} />)}</Row>}
+      {!shop && ALERTS.map((alert) => {
+        const { on, sound, vibrate } = settings.alerts[alert];
+        return (
+          <View key={alert} style={{ borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.card, paddingHorizontal: 16 }}>
+            <Line first title={t(alertNames[alert])} right={<Toggle label={t(alertNames[alert])} value={on} onChange={(next) => set({ [`alerts.${alert}.on`]: next })} />} />
+            {on && <Line title={t("Sound")} value={nameOf(sound)} tone={colors.blue} onPress={() => { setMessage(""); setChoosing({ alert }); }} />}
+            {on && <Line title={t("Vibration")} right={<Toggle label={`${t(alertNames[alert])}, ${t("Vibration")}`} value={vibrate} onChange={(next) => set({ [`alerts.${alert}.vibrate`]: next })} />} />}
           </View>
-          {prefs.customTone && <Button label={t("Listen")} kind="quiet" onPress={() => preview("custom", false, prefs.customTone)} />}
+        );
+      })}
+      {shop && (["sale", "tracking"] as const).map((alert) => {
+        const mine = prefs.shops[shop.id], on = settings.alerts[alert].on && mine?.[alert] !== false, tone = mine?.tones?.[alert];
+        return (
+          <View key={alert} style={{ borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.card, paddingHorizontal: 16 }}>
+            <Line first title={t(alertNames[alert])} text={settings.alerts[alert].on ? null : t("Off for all shops")} right={settings.alerts[alert].on ? <Toggle label={`${shop.name}, ${t(alertNames[alert])}`} value={on} onChange={(next) => setShop(shop.id, { [alert]: next })} /> : <View />} />
+            {on && <Line title={t("Sound")} value={tone ? nameOf(Object.entries(EXTRA_SOUNDS).find(([, one]) => tone === `srv:${one.id}`)?.[0] ?? tone) : t("Like the others")} tone={colors.blue} onPress={() => { setMessage(""); setChoosing({ alert, shop: shop.id }); }} />}
+          </View>
+        );
+      })}
+      {!shop && <>
+        <View style={{ borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.card, paddingHorizontal: 16, paddingBottom: settings.quiet.on ? 16 : 0 }}>
+          <Line first title={t("Quiet hours")} text={t("Alerts arrive without sound or vibration.")} icon="moon" right={<Toggle label={t("Quiet hours")} value={settings.quiet.on} onChange={(on) => set({ "quiet.on": on, ...(on ? { "quiet.zone": Intl.DateTimeFormat().resolvedOptions().timeZone } : {}) })} />} />
+          {settings.quiet.on && <View style={{ flexDirection: "row", gap: 10 }}>{clock("from", t("From"))}{clock("to", t("Until"))}</View>}
         </View>
-      </Card>}
-
-      <Card>
-        <Label>{t("Settings for")}</Label>
-        <Row>
-          <Choice label={t("All shops")} on={scope === "all"} onPress={() => setScope("all")} />
-          {shops.map((shop) => <Choice key={shop.id} label={shop.name} on={scope === shop.id} onPress={() => setScope(shop.id)} />)}
-        </Row>
-        <Body muted>{scope === "all" ? t("The default for every shop.") : t("Only for this shop. It overrides the default.")}</Body>
-      </Card>
-
-      {scope === "all" && kinds.map(({ kind, title }) => (
-        <Card key={kind}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Label style={{ flex: 1 }}>{title} · {t("all shops")}</Label>
-            <AlertSwitch label={title} value={prefs.enabled[kind]} onChange={(value) => update((before) => ({ ...before, enabled: { ...before.enabled, [kind]: value } }))} />
-          </View>
-          {!prefs.enabled[kind] && <Body muted>{t("These alerts are off.")}</Body>}
-          {prefs.enabled[kind] && <><Row>{options.map((option) => <Choice key={option.value} label={option.label} on={prefs.sounds[kind] === option.value} onPress={() => choose(option, prefs.vibrate[kind], (value) => update((before) => ({ ...before, sounds: { ...before.sounds, [kind]: value } })))} />)}</Row>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
-            <Body>{t("Vibration")}</Body>
-            <AlertSwitch label={t("Vibration")} value={prefs.vibrate[kind]} onChange={(value) => update((before) => ({ ...before, vibrate: { ...before.vibrate, [kind]: value } }))} />
-          </View>
-          <Button label={t("Test this alert")} kind="quiet" onPress={async () => {
-            const ok = await testLocal(kind, prefs.sounds[kind], prefs.vibrate[kind], kind === "sale" ? t("New sale · {amount}", { amount: "€32.90" }) : t("{count} tracking numbers ready to send", { count: 3 }), t("Test alert: nothing was sent."), customFor(prefs, prefs.sounds[kind]));
-            setMessage(ok ? t("Test sent. It arrives in a second. No sound? Check that Do Not Disturb and silent mode are off.") : t("Allow notifications for StarScale in the phone settings."));
-          }} /></>}
-        </Card>
-      ))}
-      {message ? <Body>{message}</Body> : null}
-
-      {shops.filter((shop) => shop.id === scope).map((shop) => (
-        <Card key={shop.id}>
-          <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 18 }}>{shop.name}</Text>
-          {kinds.map(({ kind, title }) => {
-            const own = prefs.shops[shop.id];
-            const on = own?.[kind] !== false;
-            const tone = own?.tones?.[kind];
-            const set = (change: Partial<NonNullable<typeof own>>) => update((before) => ({ ...before, shops: { ...before.shops, [shop.id]: { ...before.shops[shop.id], ...change } } }));
-            return (
-              <View key={kind} style={{ gap: 8, borderTopWidth: 1, borderColor: colors.rule, paddingTop: 10 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                  <Body>{title}</Body>
-                  <AlertSwitch label={`${shop.name} · ${title}`} value={on} onChange={(value) => set({ [kind]: value })} />
-                </View>
-                {on && (
-                  <Row>
-                    <Choice label={t("Default")} on={!tone} onPress={() => set({ tones: { ...own?.tones, [kind]: undefined } })} />
-                    {options.map((option) => <Choice key={option.value} label={option.label} on={tone === option.value} onPress={() => choose(option, prefs.vibrate[kind], (value) => set({ tones: { ...own?.tones, [kind]: value } }))} />)}
-                  </Row>
-                )}
-              </View>
-            );
-          })}
-        </Card>
-      ))}
-      <Button label={t("Back")} kind="quiet" onPress={() => router.back()} />
+        {canImportTone && <><Head>{t("Custom sound")}</Head><View style={{ flexDirection: "row", gap: 10 }}>
+          <View style={{ flex: 1 }}><Button label={t(prefs.customTone ? "Replace sound file" : "Choose sound file")} kind="quiet" onPress={async () => { setMessage(""); try { const customTone = await importTone(); if (customTone) { update((before) => ({ ...before, customTone })); void readySounds(settings); } } catch { setMessage(t("Choose an audio file under 10 MB and 30 seconds.")); } }} /></View>
+          {prefs.customTone && <Button label={t("Listen")} kind="quiet" onPress={() => preview("device", false, prefs.customTone)} />}
+        </View></>}
+      </>}
+      {message && !choosing ? <Body>{message}</Body> : null}
+      <Sheet visible={choosing !== null} title={choosing ? t(alertNames[choosing.alert]) : ""} onClose={() => setChoosing(null)}>
+        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {choosing?.shop && <Choice label={t("Like the others")} on={!own} onPress={() => setShop(choosing.shop!, { tones: { ...prefs.shops[choosing.shop!]?.tones, [choosing.alert]: undefined } })} />}
+          {options.map((option) => <Choice key={option.value} label={option.label} on={choosing?.shop ? chosen === local(option.value) : chosen === option.value} onPress={() => void choose(option)} />)}
+        </ScrollView>
+        {message ? <Body muted>{message}</Body> : null}
+        {choosing && !choosing.shop && <Button label={t("Test this alert")} kind="quiet" onPress={() => test(choosing.alert)} />}
+        <Button label={t("Done")} onPress={() => { setChoosing(null); setMessage(""); }} />
+      </Sheet>
     </Page>
   );
-}
-
-function AlertSwitch({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
-  const { colors } = usePrefs();
-  return <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ false: colors.rule, true: colors.blue }} thumbColor={value ? "#F3F1EB" : colors.muted} ios_backgroundColor={colors.rule} style={{ minHeight: 44 }} />;
 }

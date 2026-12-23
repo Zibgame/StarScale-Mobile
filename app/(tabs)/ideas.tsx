@@ -1,9 +1,9 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Icon } from "@/components/icons";
 import { Heart, Tile } from "@/components/ideas";
-import { Body, Choice, Failure, Title, TopBar } from "@/components/ui";
+import { Body, Choice, Failure, Title } from "@/components/ui";
 import { api, type ApiError } from "@/lib/api";
 import { ideasPath, keepFound, lastFound, lastWords, proven, remember, sorted, sorts, type Found, type IdeaHome, type Product, type Sort } from "@/lib/ideas";
 import { font, usePrefs } from "@/lib/prefs";
@@ -15,10 +15,9 @@ const starters = ["ceramic mug", "tote bag", "wall art", "embroidered sweatshirt
 
 /** Product ideas: search the market and scroll, or the products saved for the active shop. What was found last is there when it opens. */
 export default function Ideas() {
-  const { t, colors } = usePrefs();
+  const { t, colors, buzz } = usePrefs();
   const { shop } = useShops();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const home = useData<IdeaHome>(shop ? ideasPath(shop.id) : null);
   const [saving, setSaving] = useState(false);
   const [words, setWords] = useState("");
@@ -66,6 +65,7 @@ export default function Ideas() {
   const open = useCallback((item: Product) => { if (shop) { remember([item]); router.push({ pathname: "/idea", params: { shop: shop.id, product: String(item.id) } }); } }, [router, shop]);
   const save = async (item: Product) => {
     if (!shop) return;
+    buzz("tick");
     const on = !isSaved(item.id), at = shop.id;
     const mark = (value: boolean) => setMarks((now) => ({ shop: at, on: { ...(now.shop === at ? now.on : {}), [item.id]: value } }));
     mark(on);
@@ -94,21 +94,20 @@ export default function Ideas() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar />
       <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12 }}>
         <View style={{ flex: 1, flexDirection: "row", borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.card }}>
           <TextInput value={words} onChangeText={setWords} onSubmitEditing={() => void search()} selectTextOnFocus returnKeyType="search" maxLength={100} autoCorrect={false} autoCapitalize="none" accessibilityLabel={t("What would a buyer type?")} placeholder={t("What would a buyer type?")} placeholderTextColor={colors.muted} style={{ flex: 1, minWidth: 0, minHeight: 52, paddingHorizontal: 14, color: colors.ink, fontFamily: font.regular, fontSize: 17 }} />
-          <Pressable accessibilityRole="button" accessibilityLabel={t("Search")} accessibilityState={{ busy }} disabled={busy || words.trim().length < 2} onPress={() => void search()} style={{ width: 52, alignItems: "center", justifyContent: "center", backgroundColor: "#2047FD", opacity: words.trim().length < 2 ? 0.5 : 1 }}>
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: "#fff", fontSize: 22 }}>→</Text>}
+          <Pressable accessibilityRole="button" accessibilityLabel={t("Search")} accessibilityState={{ busy }} disabled={busy || words.trim().length < 2} onPress={() => void search()} style={{ width: 52, alignItems: "center", justifyContent: "center", backgroundColor: colors.blue, opacity: words.trim().length < 2 ? 0.5 : 1 }}>
+            {busy ? <ActivityIndicator color={colors.onBlue} /> : <Icon name="next" color={colors.onBlue} size={22} />}
           </Pressable>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={t("Saved · {count}", { count })} accessibilityState={{ selected: saving }} onPress={() => { setSaving(!saving); setLoose(false); setOnly(false); setSort("score"); setProblem(null); }} style={{ minWidth: 64, height: 54, flexDirection: "row", gap: 5, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: saving ? "#2047FD" : colors.rule, backgroundColor: saving ? "#2047FD" : colors.card }}>
-          <Heart on={saving} color={saving ? "#fff" : colors.ink} size={22} />
-          <Text style={{ color: saving ? "#fff" : colors.ink, fontFamily: font.bold, fontSize: 15 }}>{count}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("Saved · {count}", { count })} accessibilityState={{ selected: saving }} onPress={() => { setSaving(!saving); setLoose(false); setOnly(false); setSort("score"); setProblem(null); }} style={{ minWidth: 64, height: 54, flexDirection: "row", gap: 5, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: saving ? colors.blue : colors.rule, backgroundColor: saving ? colors.blue : colors.card }}>
+          <Heart on={saving} color={saving ? colors.onBlue : colors.ink} size={22} />
+          <Text style={{ color: saving ? colors.onBlue : colors.ink, fontFamily: font.bold, fontSize: 15 }}>{count}</Text>
         </Pressable>
       </View>
       <FlatList
-        ref={list} data={rows} keyExtractor={(row) => String(row[0]!.id)} extraData={[marks, home.data]} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, gap: 22, paddingBottom: 40 + insets.bottom }}
+        ref={list} data={rows} keyExtractor={(row) => String(row[0]!.id)} extraData={[marks, home.data]} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, gap: 22, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" initialNumToRender={4} maxToRenderPerBatch={4} windowSize={7} removeClippedSubviews
         refreshControl={saving ? <RefreshControl tintColor={colors.blue} refreshing={false} onRefresh={() => { void kept.refresh(); void home.refresh(); }} /> : undefined}
         renderItem={({ item: row }) => (
@@ -119,7 +118,7 @@ export default function Ideas() {
         )}
         ListHeaderComponent={
           <View style={{ gap: 14 }}>
-            {!saving && !found && !busy && <Title accent={t("ideas")}>{t("Product")}</Title>}
+            {!saving && !found && !busy && <Title>{t("Product ideas")}</Title>}
             {!saving && !busy && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
                 {suggestions.map((item) => <Choice key={item} label={item} on={found?.q === item} onPress={() => void search(item)} />)}

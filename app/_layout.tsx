@@ -5,9 +5,10 @@ import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as Updates from "expo-updates";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import "react-native-reanimated";
-import { createChannels, listenForAlerts, listenForTaps, openedByAlert } from "@/lib/alerts";
+import { AssistantNote } from "@/components/assistant";
+import { createChannels, listenForAlerts, listenForTaps, openedByAlert, readySounds } from "@/lib/alerts";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { PrefsProvider, usePrefs } from "@/lib/prefs";
 import { ShopsProvider } from "@/lib/shops";
@@ -16,7 +17,7 @@ export { ErrorBoundary } from "expo-router";
 void SplashScreen.preventAutoHideAsync();
 
 function Shell() {
-  const { dark } = usePrefs();
+  const { dark, settings, motion, colors } = usePrefs();
   const { status } = useAuth();
   const [fonts] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_700Bold, InstrumentSerif_400Regular_Italic });
   useEffect(() => { if (fonts && status !== "loading") void SplashScreen.hideAsync(); }, [fonts, status]);
@@ -27,6 +28,9 @@ function Shell() {
     if (!fonts || status !== "in") return;
     return listenForTaps(({ store, run }) => router.push(run ? { pathname: "/flow", params: { shop: store, run } } : "/flows"));
   }, [fonts, status, router]);
+  // What may ring changed, here or from an assistant: the phone gets its sounds ready and tells the server what it can play.
+  const rings = JSON.stringify([settings.alerts, settings.language]), last = useRef("");
+  useEffect(() => { if (status !== "in" || last.current === rings) return; last.current = rings; const wait = setTimeout(() => void readySounds(settings), 1_200); return () => clearTimeout(wait); }, [status, rings]); // eslint-disable-line react-hooks/exhaustive-deps
   // A new JavaScript version published on the server is fetched at launch. It is applied at once only while the app is just opening:
   // never when an alert opened it (the run would be lost), nor once the person is working. It then starts with the next opening.
   useEffect(() => {
@@ -38,26 +42,16 @@ function Shell() {
   return (
     <>
       <StatusBar style={dark ? "light" : "dark"} />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack screenOptions={{ headerShown: false, animation: motion === "off" ? "none" : "slide_from_right", contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Protected guard={status === "in"}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="history" options={{ presentation: "modal" }} />
-          <Stack.Screen name="alerts" />
-          <Stack.Screen name="flows" />
-          <Stack.Screen name="flow" />
-          <Stack.Screen name="ideas" />
-          <Stack.Screen name="idea" />
-          <Stack.Screen name="create" />
-          <Stack.Screen name="listing" />
-          <Stack.Screen name="library" />
-          <Stack.Screen name="tool/sheets" />
-          <Stack.Screen name="tool/ai" />
-          <Stack.Screen name="tool/cleandrop" />
+          {["settings/index", "settings/[group]", "history", "alerts", "order", "flow", "flow-plan", "idea", "listing", "files", "file"].map((name) => <Stack.Screen key={name} name={name} />)}
         </Stack.Protected>
         <Stack.Protected guard={status === "out"}>
           <Stack.Screen name="connect" />
         </Stack.Protected>
       </Stack>
+      {status === "in" && <AssistantNote />}
     </>
   );
 }

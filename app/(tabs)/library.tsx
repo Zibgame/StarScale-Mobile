@@ -1,9 +1,9 @@
 import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import { Pressable, Text, View } from "react-native";
 import { listingsPath, ShopShot, stateWords, type LibraryItem } from "@/components/create";
-import { Body, Button, Choice, Confirm, Failure, Page, Title } from "@/components/ui";
+import { Icon } from "@/components/icons";
+import { Bones, Choice, Confirm, Empty, Failure, Page, Strip, Tap, Title } from "@/components/ui";
 import { api, type ApiError } from "@/lib/api";
 import { font, usePrefs } from "@/lib/prefs";
 import { useShops } from "@/lib/shops";
@@ -41,16 +41,16 @@ export default function Library() {
     await refresh();
   }
   return (
-    <Page standalone refresh={() => void refresh()}>
-      <Title accent={t("listings")}>{t("Your")}</Title>
+    <Page refresh={refresh}>
+      <Title>{t("Your listings")}</Title>
       {state.error && !state.data && <Failure error={state.error} retry={() => void refresh()} />}
-      {!state.data && !state.error && <Body muted>{t("Loading…")}</Body>}
+      {!state.data && !state.error && <Bones rows={3} height={150} />}
       {problem && <Failure error={problem} retry={() => setProblem(null)} />}
-      {state.data && all.length === 0 && <><Body muted>{t("Nothing yet.")}</Body><Button label={t("Create a listing")} onPress={() => router.push("/create")} /></>}
+      {state.data && all.length === 0 && <Empty text={t("Nothing yet.")} action={t("Create a listing")} onPress={() => router.navigate("/create")} />}
       {shown.length > 2 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <Strip>
           {shown.map((one) => <Choice key={one.name} label={`${t(one.name)} · ${one.items.length}`} on={chosen.name === one.name} onPress={() => setGroup(one.name)} />)}
-        </ScrollView>
+        </Strip>
       )}
       {shop && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 24 }}>
@@ -58,17 +58,17 @@ export default function Library() {
             const name = item.title || t("New listing");
             return (
               <View key={item.id} style={{ width: "48%" }}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${stateWords(item, t)}`} onPress={() => router.push({ pathname: "/listing", params: { shop: shop.id, run: item.id } })} style={({ pressed }) => ({ gap: 6, opacity: pressed ? 0.7 : 1 })}>
+                <Tap label={`${name}, ${stateWords(item, t)}`} onPress={() => router.push({ pathname: "/listing", params: { shop: shop.id, run: item.id } })} style={{ gap: 6 }}>
                   <View style={{ aspectRatio: 1, borderWidth: 1, borderColor: colors.rule }}>
                     <ShopShot shop={shop.id} asset={item.photos[0]} style={{ width: "100%", height: "100%", opacity: item.gone ? 0.4 : 1 }} />
                     <Text style={{ position: "absolute", left: 0, bottom: 0, backgroundColor: item.state === "failed" ? "#C4232B" : item.published && !item.off && !item.gone ? "#2047FD" : "#111318", color: "#F3F1EB", fontFamily: font.bold, fontSize: 12, paddingHorizontal: 8, paddingVertical: 5 }}>{stateWords(item, t)}</Text>
                   </View>
                   <Text numberOfLines={2} style={{ color: colors.ink, fontFamily: font.bold, fontSize: 15, lineHeight: 19 }}>{name}</Text>
                   <Text style={{ color: colors.muted, fontFamily: font.regular, fontSize: 13 }}>{new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(new Date(item.created))}</Text>
-                </Pressable>
+                </Tap>
                 {item.state !== "running" && (
                   <Pressable accessibilityRole="button" accessibilityLabel={`${erases(item) ? t("Delete") : t("Remove")}, ${name}`} onPress={() => setAsked(item)} style={{ position: "absolute", top: 1, right: 1, width: 44, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(17,19,24,.72)" }}>
-                    <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" fill="none" stroke="#F3F1EB" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+                    <Icon name="bin" color="#F3F1EB" size={20} />
                   </Pressable>
                 )}
               </View>

@@ -8,6 +8,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.PowerManager
 import android.provider.MediaStore
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -16,6 +17,11 @@ import java.util.UUID
 class AlertSoundsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("StarScaleAlertSounds")
+
+    // Moving pictures stop while the battery saver is on.
+    Function("isPowerSaveMode") {
+      appContext.reactContext?.getSystemService(PowerManager::class.java)?.isPowerSaveMode ?: false
+    }
 
     AsyncFunction("installSoundAsync") { source: String, extension: String ->
       check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)

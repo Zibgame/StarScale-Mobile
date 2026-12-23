@@ -3,7 +3,8 @@ import { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Compare, ListingSheet, shopShot } from "@/components/listing";
 import { flowsPath, Picture, Plugged, type FlowDetail, type FlowDraft } from "@/components/flows";
-import { Body, Button, Card, Choice, Confirm, Failure, Label, Page, Row, Title } from "@/components/ui";
+import { Body, Bones, Button, Card, Choice, Confirm, Failure, Label, Page, Row, Title } from "@/components/ui";
+import { chime } from "@/lib/alerts";
 import { api, type ApiError } from "@/lib/api";
 import { font, usePrefs } from "@/lib/prefs";
 import { useShops } from "@/lib/shops";
@@ -31,7 +32,7 @@ function Photos({ shop, ids }: { shop: string; ids: string[] }) {
 
 /** One run, of the shop named in the address, never of the shop that happens to be chosen. */
 export default function Flow() {
-  const { t, colors } = usePrefs();
+  const { t, colors, buzz, settings } = usePrefs();
   const params = useLocalSearchParams<{ shop: string; run: string }>();
   const { shops } = useShops();
   const router = useRouter();
@@ -53,7 +54,7 @@ export default function Flow() {
     setProblem(null);
     try {
       await api("/api/mobile/v1/flows", { body: { shop: shop.id, run: params.run, ...body } });
-      setSay(null); setDropped([]);
+      setSay(null); setDropped([]); buzz("done"); chime(settings, "go");
     } catch (failure) {
       setProblem(failure as ApiError);
     }
@@ -92,7 +93,7 @@ export default function Flow() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <Page standalone refresh={() => void state.refresh()} footer={run && ask ? (say !== null && option ? (
+      <Page standalone about={shop?.name} refresh={state.refresh} footer={run && ask ? (say !== null && option ? (
               <View style={{ gap: 10 }}>
                 <TextInput autoFocus multiline maxLength={600} value={say} onChangeText={setSay} accessibilityLabel={t("What should change?")} placeholder={t("What should change?")} placeholderTextColor={colors.muted} style={{ minHeight: 96, textAlignVertical: "top", color: colors.ink, fontFamily: font.regular, fontSize: 17, lineHeight: 24 }} />
                 {ask.redo.length > 1 && <Row>{ask.redo.map((item, index) => <Choice key={item.from} label={item.type && blockNames[item.type] ? `${t(blockNames[item.type]!)}${item.rank ? ` ${item.rank}` : ""}` : (item.kind ?? item.from) === "image" ? t("The image") : t("The texts")} on={index === from} onPress={() => setFrom(index)} />)}</Row>}
@@ -109,9 +110,8 @@ export default function Flow() {
               </View>
             )) : undefined}>
         <Title>{run?.name || "StarFlow"}</Title>
-        <Body muted>{shop?.name}</Body>
         {state.error && !run && <Failure error={state.error} retry={() => void state.refresh()} />}
-        {!run && !state.error && <ActivityIndicator color={colors.blue} />}
+        {!run && !state.error && <Bones />}
 
         {run && ask && (
           <>
@@ -154,7 +154,6 @@ export default function Flow() {
         {run?.state === "cancelled" && !drafts.length && <Body muted>{t("Stopped")}</Body>}
 
         {problem && <Failure error={problem} retry={() => setProblem(null)} />}
-        <Button label={t("Back")} kind="quiet" onPress={() => (router.canGoBack() ? router.back() : router.replace("/flows"))} />
         <Confirm danger visible={stopping} title={t("Stop this run?")} text={t("What is already made is kept. Credits already used are not given back.")} action={t("Stop this run")} onCancel={() => setStopping(false)} onConfirm={async () => { await send({ action: "stop" }); setStopping(false); }} />
         <Confirm visible={selling !== null} title={t("Put this listing on sale?")} text={t("Etsy charges ${amount} to {shop} for this listing.", { amount: (run?.fee_usd ?? 0.2).toFixed(2), shop: shop?.name ?? "" })} action={t("Publish")} onCancel={() => setSelling(null)} onConfirm={async () => { const draft = selling; if (draft) await send({ action: "publish", draft: draft.run }); setSelling(null); }} />
       </Page>

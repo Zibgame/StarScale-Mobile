@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Heart, UseSheet } from "@/components/ideas";
 import { EtsyLink, Fact, Gallery, Long, marketShot, Tags } from "@/components/listing";
-import { Body, Button, Card, Failure, Label, Page } from "@/components/ui";
+import { Body, Bones, Button, Card, Failure, Label, Page } from "@/components/ui";
 import { api, type ApiError } from "@/lib/api";
 import { ideasPath, known, startOf, type Details, type IdeaFlow, type IdeaHome, type Product } from "@/lib/ideas";
 import { font, usePrefs } from "@/lib/prefs";
@@ -45,14 +45,14 @@ export default function Idea() {
   }
 
   return (
-    <Page standalone refresh={() => void state.refresh()} footer={!params.run && shop && item ? (
+    <Page standalone about={shop?.name} refresh={state.refresh} footer={!params.run && shop && item ? (
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={saved ? t("Remove from saved") : t("Save this product")} accessibilityState={{ selected: saved === true, disabled: saved === null }} disabled={saved === null} onPress={() => void save()} style={{ width: 56, height: 52, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: saved ? colors.blue : colors.rule }}><Heart on={saved === true} color={saved ? colors.blue : colors.ink} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={saved ? t("Remove from saved") : t("Save this product")} accessibilityState={{ selected: saved === true, disabled: saved === null }} disabled={saved === null} onPress={() => void save()} style={{ width: 56, height: 54, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: saved ? colors.blue : colors.rule }}><Heart on={saved === true} color={saved ? colors.blue : colors.ink} /></Pressable>
         <View style={{ flex: 1 }}><Button label={t("Use this idea")} onPress={() => setUsing(true)} /></View>
       </View>
     ) : undefined}>
       <Gallery shots={shots} />
-      {!item && !details && !state.error && <ActivityIndicator color={colors.blue} />}
+      {!item && !details && !state.error && <Bones />}
       {item && <>
         <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 20, lineHeight: 27 }}>{item.title}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -74,7 +74,6 @@ export default function Idea() {
       {details?.description ? <Long>{details.description}</Long> : null}
       {item && item.tags.length > 0 && <Tags tags={item.tags} />}
       {details && details.latest.length > 0 && <Card><Label>{t("Latest reviews")}</Label>{details.latest.slice(0, 4).map((review, index) => <View key={index} style={{ gap: 3, paddingVertical: 6 }}><Text style={{ color: colors.warn, fontSize: 14 }}>{"★".repeat(Math.max(0, Math.min(5, review.rating)))}</Text>{review.text ? <Body>{review.text}</Body> : null}</View>)}</Card>}
-      <Button label={t("Back")} kind="quiet" onPress={() => (router.canGoBack() ? router.back() : router.replace("/ideas"))} />
       <UseSheet visible={using} shop={shop?.name ?? ""} flows={home.data ? home.data.launch ?? home.data.flows : home.error ? [] : null} photos={details?.photos ?? []} canCreate={templates}
         onLaunch={launch} onClose={() => setUsing(false)} onCreate={() => { setUsing(false); router.push({ pathname: "/create", params: { shop: params.shop, product: String(id) } }); }} />
     </Page>

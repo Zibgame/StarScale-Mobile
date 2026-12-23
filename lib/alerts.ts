@@ -1,6 +1,7 @@
 // Android channels (one per alert type, tone and vibration choice: a channel's sound cannot change once created), push registration,
 // the history behind the bell, and the local test that works even when the server has no push configured yet.
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Asset } from "expo-asset";
 import { createAudioPlayer } from "expo-audio";
 import * as Device from "expo-device";
 import * as DocumentPicker from "expo-document-picker";
@@ -11,9 +12,17 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { api, authHeader, hasToken } from "./api";
 import { API } from "./config";
-import { tones, type CustomTone, type Kind, type Tone } from "./alertPrefs";
+import { readAlertPrefs, syncAlertPrefs, tones, updateAlertPrefs, type CustomTone, type Kind, type Tone } from "./alertPrefs";
+import { ALERTS, EXTRA_SOUNDS, type Alert, type AppSettings, type ExtraSound } from "./settings-rules";
 
-export const toneFiles: Record<Exclude<Tone, "system" | "silent" | "custom">, number> = {
+/** Made by scripts/make-tones.mjs; installed on the phone when one is chosen. */
+const extraFiles: Record<ExtraSound, number> = {
+  dawn: require("../assets/tones/dawn.wav"), marimba: require("../assets/tones/marimba.wav"), harp: require("../assets/tones/harp.wav"), bubble: require("../assets/tones/bubble.wav"),
+  comet: require("../assets/tones/comet.wav"), bell: require("../assets/tones/bell.wav"), tick: require("../assets/tones/tick.wav"), bloom: require("../assets/tones/bloom.wav"),
+};
+const inApp = { done: require("../assets/tones/ui-done.wav"), go: require("../assets/tones/ui-go.wav"), oops: require("../assets/tones/ui-oops.wav") } as const;
+
+export const toneFiles: Record<string, number> = {
   kaching: require("../assets/sounds/kaching.wav"),
   aurora: require("../assets/sounds/aurora.wav"),
   pulse: require("../assets/sounds/pulse.wav"),
@@ -55,8 +64,28 @@ export async function installServerTone(serverId: string, ext: string, version: 
   return { ...(await customSounds.installSoundAsync(downloaded.uri, ext)), name, version };
 }
 
+/** The new sounds chosen in the settings, here or by an assistant, are installed one by one; the phone then says what it holds. */
+let installing = false;
+export async function readySounds(settings: AppSettings) {
+  if (installing) return;
+  installing = true;
+  try {
+    for (const kind of customSounds ? ALERTS : []) {
+      const name = settings.alerts[kind].sound as ExtraSound;
+      if (!Object.hasOwn(EXTRA_SOUNDS, name)) continue;
+      const { id } = EXTRA_SOUNDS[name];
+      if ((await readAlertPrefs()).installed?.[id]) continue;
+      const file = await Asset.fromModule(extraFiles[name]).downloadAsync();
+      const done = { ...(await customSounds!.installSoundAsync(file.localUri!, "wav")), name, version: 1 };
+      updateAlertPrefs((before) => ({ ...before, installed: { ...before.installed, [id]: done } }));
+    }
+  } catch { /* The closest built-in sound plays; the next opening tries again. */ } finally { installing = false; }
+  await syncAlertPrefs(settings);
+}
+
 export async function createChannels() {
-  if (Platform.OS !== "android") return;
+  // Once per phone: a channel cannot change after it was made.
+  if (Platform.OS !== "android" || (await AsyncStorage.getItem("channels")) === CHANNEL_REV) return;
   for (const kind of ["sale", "tracking"] as const) {
     for (const tone of tones) {
       for (const vibrate of [true, false]) {
@@ -77,26 +106,26 @@ export async function createChannels() {
       }
     }
   }
+  await AsyncStorage.setItem("channels", CHANNEL_REV);
 }
 
-/** What Android really holds for a channel (read back from the phone): the proof that the sound is attached. */
-export async function channelReport(kind: Kind, tone: Tone, vibrate: boolean, custom?: CustomTone) {
-  if (Platform.OS !== "android") return "";
-  const channel = await Notifications.getNotificationChannelAsync(channelId(kind, tone, vibrate, custom));
-  if (!channel) return "channel missing";
-  return `${channel.id}: ${channel.sound ? "sound on" : "NO SOUND"}, importance ${channel.importance}${channel.enableVibrate ? ", vibration" : ""}`;
-}
-
-/** Plays the tone in the app so the person can hear it before choosing. */
-export function preview(tone: Tone, vibrate: boolean, custom?: CustomTone) {
-  if (vibrate) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  if (tone === "silent" || tone === "system") return;
-  const source = tone === "custom" || tone.startsWith("srv:") ? custom?.uri : toneFiles[tone as keyof typeof toneFiles];
-  if (!source) return;
+let playing: ReturnType<typeof createAudioPlayer> | null = null;
+function play(source: number | string) {
+  playing?.remove();
   const player = createAudioPlayer(source);
+  playing = player;
   player.play();
-  setTimeout(() => player.remove(), 3000);
+  setTimeout(() => { if (playing === player) { playing = null; player.remove(); } }, 3000);
 }
+/** Plays a sound of the settings, so that the person hears it before choosing. `file`: where one that is not in the app lies. */
+export function preview(sound: string, vibrate: boolean, file?: CustomTone) {
+  if (vibrate) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  if (sound === "silent" || sound === "system") return;
+  const source = file?.uri ?? extraFiles[sound as ExtraSound] ?? toneFiles[sound];
+  if (source) play(source);
+}
+/** Small sounds inside the app, only when the person turned them on. */
+export const chime = (settings: AppSettings, name: keyof typeof inApp) => { if (settings.appSounds) play(inApp[name]); };
 
 export const pushRegistered = async () => (await AsyncStorage.getItem("push-registered")) === "1";
 
@@ -155,9 +184,9 @@ export async function enablePush(): Promise<"ok" | "denied" | "unavailable"> {
 }
 
 /** A local alert: it proves the tone, the channel and the permission on this phone, whatever the server can send. */
-export async function testLocal(kind: Kind, tone: Tone, vibrate: boolean, title: string, body: string, custom?: CustomTone) {
-  const asked = await Notifications.requestPermissionsAsync();
+export async function testLocal(alert: Alert, tone: Tone, vibrate: boolean, title: string, body: string, custom?: CustomTone) {
+  const asked = await Notifications.requestPermissionsAsync(), kind: Kind = alert === "sale" ? "sale" : "tracking";
   if (!asked.granted) return false;
-  await Notifications.scheduleNotificationAsync({ content: { title, body, data: { kind }, sound: tone !== "silent" }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: channelId(kind, tone, vibrate, custom) } });
+  await Notifications.scheduleNotificationAsync({ content: { title, body, data: { kind: alert === "sale" || alert === "tracking" ? alert : "test" }, sound: tone !== "silent" }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: channelId(kind, tone, vibrate, custom) } });
   return true;
 }

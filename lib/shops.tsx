@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "./auth";
+import { usePrefs } from "./prefs";
 import { useData } from "./useData";
 
 export type Shop = { id: string; name: string; currency: string; connected: boolean; color: string | null };
@@ -11,7 +12,9 @@ export function ShopsProvider({ children }: { children: ReactNode }) {
   const { status } = useAuth();
   const list = useData<{ shops: Shop[]; templates?: boolean }>(status === "in" ? "/api/mobile/v1/shops" : null);
   const [picked, setPicked] = useState<string | null>(null);
-  useEffect(() => { void AsyncStorage.getItem("shop").then(setPicked); }, []);
+  const { settings } = usePrefs(), start = settings.startShop;
+  // The shop chosen to open with, or the last one used.
+  useEffect(() => { void AsyncStorage.getItem("shop").then((last) => setPicked(start ?? last)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const shops = list.data?.shops ?? [];
   const shop = shops.find((item) => item.id === picked) ?? shops[0] ?? null;
   const templates = list.data?.templates === true;
