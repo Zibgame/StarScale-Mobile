@@ -23,7 +23,7 @@ export default function Listing() {
   // Nothing moves any more once it is finished: the phone stops asking, unless one of its photos is being made again.
   const ended = run !== null && run.state !== "running", still = ended && !run.sheet?.photos.some((photo) => photo.redo?.open?.state === "making");
   if (still !== over) setOver(still);
-  const [asking, setAsking] = useState<"publish" | "cancel" | null>(null);
+  const [asking, setAsking] = useState<"publish" | "cancel" | "delete" | null>(null);
   const [removing, setRemoving] = useState(false);
   const [problem, setProblem] = useState<ApiError | null>(null);
 
@@ -39,6 +39,15 @@ export default function Listing() {
   useEffect(() => {
     if (done && shopId) void api("/api/mobile/v1/listings", { body: { action: "look", shop: shopId, id: params.run } }).then(() => refresh(), () => undefined);
   }, [done, shopId, params.run, refresh]);
+  async function erase() {
+    if (!shop) return;
+    setProblem(null);
+    try {
+      await api("/api/mobile/v1/listings", { body: { action: "delete", shop: shop.id, id: params.run } });
+      setAsking(null);
+      router.back();
+    } catch (failure) { setAsking(null); setProblem(failure as ApiError); }
+  }
   const remove = async (image: number) => {
     if (!shop) return;
     setRemoving(true);
@@ -50,7 +59,7 @@ export default function Listing() {
     try { await api("/api/mobile/v1/listings", { body: { ...body, shop: shop.id, id: params.run } }); } finally { await state.refresh(); setRemoving(false); }
   };
   const fee = (run?.fee_usd ?? 0.2).toFixed(2), gone = done && Boolean(run?.gone), draft = done && !gone && !run?.published;
-  const says = !run ? "" : gone ? t("No longer on Etsy") : run.published ? t("Published") : run.state === "done" ? t("Your draft is ready") : run.state === "failed" ? t("It stopped here") : run.state === "cancelled" ? t("Given up") : stageWords(run, t);
+  const says = !run ? "" : gone ? t("No longer on Etsy") : run.off ? t("Off sale") : run.published ? t("Published") : run.state === "done" ? t("Your draft is ready") : run.state === "failed" ? t("It stopped here") : run.state === "cancelled" ? t("Given up") : stageWords(run, t);
   return (
     <Page standalone refresh={() => void state.refresh()} footer={draft ? <Button label={t("Publish · ${amount}", { amount: fee })} disabled={removing} onPress={() => setAsking("publish")} /> : gone ? <Button label={t("Make the draft again, for free")} onPress={() => act("remake")} /> : run?.state === "failed" ? (
       <View style={{ flexDirection: "row", gap: 10 }}>
@@ -62,7 +71,7 @@ export default function Listing() {
       {state.error && !run && <Failure error={state.error} retry={() => void state.refresh()} />}
       {run && <>
         <View style={{ gap: 4 }}>
-          <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={{ color: run.published && !gone ? colors.ok : colors.ink, fontFamily: font.bold, fontSize: 32, lineHeight: 37, letterSpacing: -1.1 }}>{says}</Text>
+          <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={{ color: run.published && !gone && !run.off ? colors.ok : colors.ink, fontFamily: font.bold, fontSize: 32, lineHeight: 37, letterSpacing: -1.1 }}>{says}</Text>
           <Body muted>{shop?.name}</Body>
         </View>
         {run.state === "running" && <Body muted>{run.error ? t("Trying again by itself.") : t("You can close the app. It goes on without you.")}</Body>}
@@ -82,9 +91,11 @@ export default function Listing() {
           </View>
         )}
         {run.state === "running" && <Button label={t("Give up")} kind="quiet" onPress={() => setAsking("cancel")} />}
+        {draft && <Button label={t("Delete this draft")} kind="quiet" disabled={removing} onPress={() => setAsking("delete")} />}
         {ended && !draft && run.state !== "failed" && <Button label={t("Make the next one")} onPress={() => router.replace({ pathname: "/create", params: { shop: params.shop } })} />}
       </>}
       <Confirm visible={asking === "publish"} title={t("Put this listing on sale?")} text={t("Etsy charges ${amount} to {shop} for this listing.", { amount: fee, shop: shop?.name ?? "" })} action={t("Publish")} onCancel={() => setAsking(null)} onConfirm={() => act("publish")} />
+      <Confirm danger visible={asking === "delete"} title={t("Delete this draft?")} text={t("It is deleted on Etsy too. This cannot be undone.")} action={t("Delete")} onCancel={() => setAsking(null)} onConfirm={erase} />
       <Confirm danger visible={asking === "cancel"} title={t("Give up this listing?")} text={run?.drafted ? t("The draft stays in your Etsy shop: delete it there if you do not need it.") : t("Credits already used are not given back.")} action={t("Give up")} onCancel={() => setAsking(null)} onConfirm={() => act("cancel")} />
     </Page>
   );

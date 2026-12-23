@@ -151,11 +151,12 @@ function Form({ shop, product }: { shop: Shop; product: number | null }) {
               <ShopShot shop={shop.id} asset={run.cover} style={{ width: 56, height: 56 }} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text numberOfLines={1} style={{ color: colors.ink, fontFamily: font.bold, fontSize: 16 }}>{run.title || t("New listing")}</Text>
-                <Text style={{ color: run.published ? colors.ok : run.state === "failed" ? colors.danger : run.state === "done" ? colors.blue : colors.muted, fontFamily: font.medium, fontSize: 14 }}>{stateWords(run, t)}</Text>
+                <Text style={{ color: run.gone || run.off ? colors.muted : run.published ? colors.ok : run.state === "failed" ? colors.danger : run.state === "done" ? colors.blue : colors.muted, fontFamily: font.medium, fontSize: 14 }}>{stateWords(run, t)}</Text>
               </View>
               <Text style={{ color: colors.muted, fontSize: 22 }}>›</Text>
             </Pressable>
           ))}</View>
+          <Button label={t("See all listings")} kind="quiet" onPress={() => router.push("/library")} />
         </>}
       </Page>
     </KeyboardAvoidingView>

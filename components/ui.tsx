@@ -107,7 +107,7 @@ export function TopBar() {
           <View style={{ backgroundColor: colors.card, paddingTop: 70, paddingHorizontal: 20, paddingBottom: 20, gap: 2, width: "78%", height: "100%" }}>
             <Symbol size={40} />
             <Label style={{ marginTop: 14, marginBottom: 6 }}>{t("Menu")}</Label>
-            {([["/", t("Today")], ["/tools", t("Tools")], ["/ideas", t("Product ideas")], ["/flows", "StarFlow"], ...(templates ? [["/create", t("Create a listing")]] as const : []), ["/tool/sheets", t("Sheet Sync")], ["/tool/ai", t("Listing photos")], ["/tool/cleandrop", t("CleanDrop")], ["/alerts", t("Alerts and sounds")], ["/settings", t("Settings")]] as const).map(([href, label]) => (
+            {([["/", t("Today")], ["/tools", t("Tools")], ["/ideas", t("Product ideas")], ["/flows", "StarFlow"], ...(templates ? [["/create", t("Create a listing")], ["/library", t("Your listings")]] as const : []), ["/tool/sheets", t("Sheet Sync")], ["/tool/ai", t("Listing photos")], ["/tool/cleandrop", t("CleanDrop")], ["/alerts", t("Alerts and sounds")], ["/settings", t("Settings")]] as const).map(([href, label]) => (
               <Pressable key={href} accessibilityRole="button" onPress={() => { setMenu(false); router.push(href as never); }} style={{ minHeight: 52, justifyContent: "center", borderTopWidth: 1, borderColor: colors.rule }}>
                 <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 18 }}>{label}</Text>
               </Pressable>

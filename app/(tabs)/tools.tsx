@@ -9,7 +9,7 @@ export default function Tools() {
   const { shop, templates } = useShops();
   const router = useRouter();
   const tools = [
-    ...(templates ? [{ href: "/create", name: t("Create a listing"), text: t("A design becomes an Etsy draft"), accent: "#2047FD" }] as const : []),
+    ...(templates ? [{ href: "/create", name: t("Create a listing"), text: t("A design becomes an Etsy draft"), accent: "#2047FD" }, { href: "/library", name: t("Your listings"), text: t("Drafts and published, as they are on Etsy"), accent: "#1AB86B" }] as const : []),
     { href: "/ideas", name: t("Product ideas"), text: t("Find what buyers want"), accent: "#7C5CFF" },
     { href: "/flows", name: "StarFlow", text: t("Approve what your flows made"), accent: "#71B9FF" },
     { href: "/tool/ai", name: t("Listing photos"), text: t("Turn textures into listing photos"), accent: "#2047FD" },

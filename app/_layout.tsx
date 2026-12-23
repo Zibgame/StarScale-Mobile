@@ -49,6 +49,7 @@ function Shell() {
           <Stack.Screen name="idea" />
           <Stack.Screen name="create" />
           <Stack.Screen name="listing" />
+          <Stack.Screen name="library" />
           <Stack.Screen name="tool/sheets" />
           <Stack.Screen name="tool/ai" />
           <Stack.Screen name="tool/cleandrop" />

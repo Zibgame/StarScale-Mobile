@@ -4,7 +4,9 @@ import { authHeader } from "@/lib/api";
 import { API } from "@/lib/config";
 
 export type RunState = "running" | "failed" | "done" | "cancelled";
-export type ListingRun = { id: string; title: string; state: RunState; published: boolean; created: string; cover: string | null };
+export type ListingRun = { id: string; title: string; state: RunState; published: boolean; /** It was on sale and no longer is. */ off?: boolean; /** Deleted on Etsy since. */ gone?: boolean; created: string; cover: string | null };
+/** The whole library of a shop. `drafted`: something of it is on Etsy. */
+export type LibraryItem = Omit<ListingRun, "cover"> & { off: boolean; gone: boolean; drafted: boolean; photos: string[] };
 /** What "Create a listing" starts from, for one shop. `balance` is null when this account does not pay. */
 export type CreateHome = {
   templates: { id: string; name: string; category: string | null; cover: string | null; photoSet: string | null; keepsTexts: boolean }[];
@@ -13,7 +15,7 @@ export type CreateHome = {
 };
 export type ListingView = {
   id: string; state: RunState; stage: "photos" | "texts" | "draft" | "options" | "details" | "pictures" | "links" | "check"; error: string | null; photos: { state: "waiting" | "done" | "failed"; asset: string | null }[];
-  sent: number; pictures: number; title: string; published: { at: string; url: string | null } | null; schedule: { at: string; zone: string } | null; unsent: string | null; created: string; /** Deleted on Etsy since. */ gone?: boolean; drafted: boolean; sheet: Sheet | null; fee_usd: number;
+  sent: number; pictures: number; title: string; published: { at: string; url: string | null } | null; schedule: { at: string; zone: string } | null; unsent: string | null; created: string; /** Deleted on Etsy since. */ gone?: boolean; /** It was on sale and no longer is. */ off?: boolean; drafted: boolean; sheet: Sheet | null; fee_usd: number;
 };
 export const listingsPath = (shop: string) => `/api/mobile/v1/listings?shop=${shop}`;
 
@@ -30,4 +32,4 @@ export function stageWords({ stage, photos, sent, pictures }: ListingView, t: T)
   if (stage === "photos") return photos.length ? t("Photo {now} of {total}", { now: Math.min(photos.filter((photo) => photo.state === "done").length + 1, photos.length), total: photos.length }) : t("Waiting for its turn");
   return stage === "pictures" ? t("Sending photo {now} of {total}", { now: Math.min(sent + 1, pictures), total: pictures }) : t(doing[stage]);
 }
-export const stateWords = (run: ListingRun, t: T) => run.published ? t("Published") : run.state === "running" ? t("In progress") : run.state === "failed" ? t("Stopped") : t("Draft to publish");
+export const stateWords = (run: Pick<ListingRun, "state" | "published" | "off" | "gone">, t: T) => run.gone ? t("No longer on Etsy") : run.off ? t("Off sale") : run.published ? t("Published") : run.state === "running" ? t("In progress") : run.state === "failed" ? t("Stopped") : t("Draft to publish");
