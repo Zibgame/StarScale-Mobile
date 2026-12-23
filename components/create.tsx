@@ -13,7 +13,7 @@ export type CreateHome = {
 };
 export type ListingView = {
   id: string; state: RunState; stage: "photos" | "texts" | "draft" | "options" | "details" | "pictures" | "links" | "check"; error: string | null; photos: { state: "waiting" | "done" | "failed"; asset: string | null }[];
-  sent: number; pictures: number; title: string; published: { at: string; url: string | null } | null; schedule: { at: string; zone: string } | null; unsent: string | null; created: string; drafted: boolean; sheet: Sheet | null; fee_usd: number;
+  sent: number; pictures: number; title: string; published: { at: string; url: string | null } | null; schedule: { at: string; zone: string } | null; unsent: string | null; created: string; /** Deleted on Etsy since. */ gone?: boolean; drafted: boolean; sheet: Sheet | null; fee_usd: number;
 };
 export const listingsPath = (shop: string) => `/api/mobile/v1/listings?shop=${shop}`;
 

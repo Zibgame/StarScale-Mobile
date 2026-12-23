@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getLocales } from "expo-localization";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useColorScheme } from "react-native";
+import { setLanguage } from "./api";
 import { translate, type Locale, locales } from "./i18n";
 
 export type Mode = "system" | "light" | "dark";
@@ -30,6 +31,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       if (l?.[1] && locales.includes(l[1] as Locale)) setLocaleState(l[1] as Locale);
     });
   }, []);
+  setLanguage(locale);
   const value = useMemo<Prefs>(() => {
     const dark = mode === "system" ? system === "dark" : mode === "dark";
     return {

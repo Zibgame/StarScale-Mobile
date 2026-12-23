@@ -12,6 +12,9 @@ export async function saveToken(value: string | null) {
   token = value;
   if (value) await SecureStore.setItemAsync(KEY, value); else await SecureStore.deleteItemAsync(KEY);
 }
+let language = "en";
+/** What the server says when something goes wrong comes in this language. */
+export const setLanguage = (locale: string) => { language = locale; };
 export const hasToken = () => token !== null;
 
 export class ApiError extends Error {
@@ -21,7 +24,7 @@ export class ApiError extends Error {
 type Options = { method?: string; body?: unknown; form?: FormData; key?: string; signal?: AbortSignal };
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
-  const headers: Record<string, string> = { accept: "application/json" };
+  const headers: Record<string, string> = { accept: "application/json", "accept-language": language };
   if (token) headers.authorization = `Bearer ${token}`;
   if (options.key) headers["idempotency-key"] = options.key;
   let body: BodyInit | undefined;
