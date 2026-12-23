@@ -64,7 +64,7 @@ export function Button({ label, onPress, kind = "primary", disabled, busy }: { l
       }}
       style={({ pressed }) => ({ minHeight: 52, alignItems: "center", justifyContent: "center", paddingHorizontal: 18, backgroundColor: bg, borderWidth: kind === "quiet" ? 1 : 0, borderColor: colors.rule, opacity: off ? 0.5 : pressed ? 0.85 : 1 })}
     >
-      {busy || running ? <ActivityIndicator color={kind === "quiet" ? colors.ink : "#fff"} /> : <Text style={{ color: kind === "quiet" ? colors.ink : "#fff", fontFamily: font.bold, fontSize: 16 }}>{label}</Text>}
+      {busy || running ? <ActivityIndicator color={kind === "quiet" ? colors.ink : "#fff"} /> : <Text style={{ color: kind === "quiet" ? colors.ink : "#fff", fontFamily: font.bold, fontSize: 16, textAlign: "center" }}>{label}</Text>}
     </Pressable>
   );
 }
