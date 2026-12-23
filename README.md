@@ -2,11 +2,13 @@
 
 Native Android and iOS app for StarScale (React Native, Expo, TypeScript, Expo Router). The website and the backend stay in the StarScale repository.
 
-## State (first milestone)
-- Three tabs: **Today**, **Tools**, **Settings**; the active shop and the notification history (bell) on top; the screen restarts clean when the shop changes.
-- Theme (System / Light / Dark) and language (English source, French translated; the other four come from the web catalog next), remembered on the phone.
-- **Demo data only**, clearly marked: nothing is read from a real shop yet.
-- Not done yet: Clerk sign-in, the `/api/mobile/v1` backend, AI Listings / Sheet Sync / CleanDrop screens, push notifications (FCM, Etsy `order.paid` webhook, tracking watcher), the `expo-gl` header, `expo-updates`, the Android widget.
+## What it does
+- **Today**, **Tools** and **Settings** tabs; the active shop and the notification history on top.
+- **Product ideas** (`app/ideas.tsx`, `app/idea.tsx`): search, scroll, save. The saved lists are those of the web account, one per shop.
+- **StarFlow** (`app/flows.tsx`, `app/flow.tsx`): launch a flow from a product, follow it, stop it, try it again, answer it.
+- **Create a listing** (`app/create.tsx`, `app/listing.tsx`): a design and a template become an Etsy draft; publishing asks first.
+- Everything goes through `/api/mobile/v1` of the StarScale repository. The phone never talks to Etsy itself.
+- JavaScript-only changes reach the phone with `infra/publish-mobile-update.mjs` of the StarScale repository.
 
 ## Run and build
 ```bash

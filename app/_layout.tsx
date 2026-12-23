@@ -7,7 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import * as Updates from "expo-updates";
 import { useEffect } from "react";
 import "react-native-reanimated";
-import { createChannels, listenForAlerts, listenForTaps } from "@/lib/alerts";
+import { createChannels, listenForAlerts, listenForTaps, openedByAlert } from "@/lib/alerts";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { PrefsProvider, usePrefs } from "@/lib/prefs";
 import { ShopsProvider } from "@/lib/shops";
@@ -27,10 +27,12 @@ function Shell() {
     if (!fonts || status !== "in") return;
     return listenForTaps(({ store, run }) => router.push(run ? { pathname: "/flow", params: { shop: store, run } } : "/flows"));
   }, [fonts, status, router]);
-  // A new JavaScript version published on the server is fetched at launch and applied at once (a few seconds, only when there is one).
+  // A new JavaScript version published on the server is fetched at launch. It is applied at once only while the app is just opening:
+  // never when an alert opened it (the run would be lost), nor once the person is working. It then starts with the next opening.
   useEffect(() => {
     if (__DEV__ || !Updates.isEnabled) return;
-    void Updates.checkForUpdateAsync().then((found) => (found.isAvailable ? Updates.fetchUpdateAsync().then(() => Updates.reloadAsync()) : undefined)).catch(() => undefined);
+    const opened = Date.now(), alert = openedByAlert();
+    void Updates.checkForUpdateAsync().then((found) => (found.isAvailable ? Updates.fetchUpdateAsync().then(() => (alert || openedByAlert() || Date.now() - opened > 8_000 ? undefined : Updates.reloadAsync())) : undefined)).catch(() => undefined);
   }, []);
   if (!fonts || status === "loading") return null;
   return (
@@ -45,6 +47,8 @@ function Shell() {
           <Stack.Screen name="flow" />
           <Stack.Screen name="ideas" />
           <Stack.Screen name="idea" />
+          <Stack.Screen name="create" />
+          <Stack.Screen name="listing" />
           <Stack.Screen name="tool/sheets" />
           <Stack.Screen name="tool/ai" />
           <Stack.Screen name="tool/cleandrop" />

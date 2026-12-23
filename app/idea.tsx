@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Heart, UseSheet } from "@/components/ideas";
 import { EtsyLink, Fact, Gallery, Long, marketShot, Tags } from "@/components/listing";
-import { Body, Button, Card, Confirm, Failure, Label, Page } from "@/components/ui";
+import { Body, Button, Card, Failure, Label, Page } from "@/components/ui";
 import { api, type ApiError } from "@/lib/api";
-import { ideasPath, known, startOf, type Details, type IdeaHome, type Product } from "@/lib/ideas";
+import { ideasPath, known, startOf, type Details, type IdeaFlow, type IdeaHome, type Product } from "@/lib/ideas";
 import { font, usePrefs } from "@/lib/prefs";
 import { useShops } from "@/lib/shops";
 import { useData } from "@/lib/useData";
@@ -14,14 +15,14 @@ import { uuid } from "@/lib/uuid";
 export default function Idea() {
   const { t, colors, locale } = usePrefs();
   const params = useLocalSearchParams<{ shop: string; product: string; run?: string }>();
-  const { shops } = useShops();
+  const { shops, templates } = useShops();
   const router = useRouter();
   const shop = shops.find((item) => item.id === params.shop), id = Number(params.product);
   const home = useData<IdeaHome>(shop ? ideasPath(shop.id) : null);
   const state = useData<{ item: Product | null; details: Details }>(shop ? `${ideasPath(shop.id)}&product=${params.product}${params.run ? `&run=${params.run}` : ""}` : null);
   const item = state.data?.item ?? known(id), details = state.data?.details;
   const [saved, setSaved] = useState<boolean | null>(null);
-  const [flow, setFlow] = useState<IdeaHome["flows"][number] | null>(null);
+  const [using, setUsing] = useState(false);
   const [problem, setProblem] = useState<ApiError | null>(null);
   // One number for this product: a double touch never launches twice.
   const press = useRef(uuid());
@@ -30,23 +31,26 @@ export default function Idea() {
   const shots = (details?.photos.length ? details.photos : item?.photo ? [item.photo] : []).map(marketShot);
 
   async function save() {
-    if (!shop) return;
+    if (!shop || saved === null) return;
     setProblem(null);
     try { setSaved((await api<{ saved: number[] }>("/api/mobile/v1/ideas", { body: { action: "save", shop: shop.id, product: id, saved: !saved } })).saved.includes(id)); void home.refresh(); } catch (failure) { setProblem(failure as ApiError); }
   }
-  async function launch() {
-    if (!shop || !flow || !item) return;
-    setProblem(null);
-    try {
-      const { run } = await api<{ run: string }>("/api/mobile/v1/ideas", { body: { action: "launch", shop: shop.id, id: press.current, flow: flow.id, product: startOf(item), agreed: flow.credits } });
-      press.current = uuid();
-      router.push({ pathname: "/flow", params: { shop: shop.id, run } });
-    } catch (failure) { setProblem(failure as ApiError); }
-    setFlow(null);
+  /** A refusal is told in the sheet, where the button is. */
+  async function launch(flow: IdeaFlow, photos: string[]) {
+    if (!shop || !item) return;
+    const { run } = await api<{ run: string }>("/api/mobile/v1/ideas", { body: { action: "launch", shop: shop.id, id: press.current, flow: flow.id, product: startOf(item), agreed: flow.credits, ...(photos.length ? { photos } : {}) } });
+    press.current = uuid();
+    setUsing(false);
+    router.push({ pathname: "/flow", params: { shop: shop.id, run } });
   }
 
   return (
-    <Page standalone refresh={() => void state.refresh()}>
+    <Page standalone refresh={() => void state.refresh()} footer={!params.run && shop && item ? (
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={saved ? t("Remove from saved") : t("Save this product")} accessibilityState={{ selected: saved === true, disabled: saved === null }} disabled={saved === null} onPress={() => void save()} style={{ width: 56, height: 52, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: saved ? colors.blue : colors.rule }}><Heart on={saved === true} color={saved ? colors.blue : colors.ink} /></Pressable>
+        <View style={{ flex: 1 }}><Button label={t("Use this idea")} onPress={() => setUsing(true)} /></View>
+      </View>
+    ) : undefined}>
       <Gallery shots={shots} />
       {!item && !details && !state.error && <ActivityIndicator color={colors.blue} />}
       {item && <>
@@ -57,12 +61,6 @@ export default function Idea() {
         </View>
       </>}
       {!item && details && <EtsyLink id={id} />}
-      {!params.run && shop && item && (
-        <View style={{ gap: 10 }}>
-          {home.data?.flows.map((one) => <Button key={one.id} label={one.credits ? `${one.name || "StarFlow"} · ${t("{count} credits", { count: one.credits })}` : one.name || "StarFlow"} onPress={() => setFlow(one)} />)}
-          {saved !== null && <Button label={saved ? t("Saved. Remove it") : t("Save this product")} kind="quiet" onPress={save} />}
-        </View>
-      )}
       {problem && <Failure error={problem} retry={() => setProblem(null)} />}
       {item && <Card>
         <Fact name={t("Score")} value={`${item.score} / 100`} />
@@ -77,7 +75,8 @@ export default function Idea() {
       {item && item.tags.length > 0 && <Tags tags={item.tags} />}
       {details && details.latest.length > 0 && <Card><Label>{t("Latest reviews")}</Label>{details.latest.slice(0, 4).map((review, index) => <View key={index} style={{ gap: 3, paddingVertical: 6 }}><Text style={{ color: colors.warn, fontSize: 14 }}>{"★".repeat(Math.max(0, Math.min(5, review.rating)))}</Text>{review.text ? <Body>{review.text}</Body> : null}</View>)}</Card>}
       <Button label={t("Back")} kind="quiet" onPress={() => (router.canGoBack() ? router.back() : router.replace("/ideas"))} />
-      <Confirm visible={flow !== null} title={flow?.name || "StarFlow"} text={t("Starts for {shop} and uses at most {count} credits.", { shop: shop?.name ?? "", count: flow?.credits ?? 0 })} action={t("Launch")} onCancel={() => setFlow(null)} onConfirm={launch} />
+      <UseSheet visible={using} shop={shop?.name ?? ""} flows={home.data ? home.data.launch ?? home.data.flows : home.error ? [] : null} photos={details?.photos ?? []} canCreate={templates}
+        onLaunch={launch} onClose={() => setUsing(false)} onCreate={() => { setUsing(false); router.push({ pathname: "/create", params: { shop: params.shop, product: String(id) } }); }} />
     </Page>
   );
 }

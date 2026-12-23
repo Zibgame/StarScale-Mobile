@@ -10,7 +10,7 @@ import { useShops } from "@/lib/shops";
 import { useData } from "@/lib/useData";
 
 /** The blocks a change can go back to. */
-const blockNames: Record<string, string> = { design: "Create an image", rival: "Design variations", sheet: "Sheet of designs", custom: "My block", write: "Write the texts", make: "Listing from a template" };
+const blockNames: Record<string, string> = { read: "Reading the product", brief: "Reading the product", cut: "Cutting the sheet", photos: "Making the photos", publish: "Putting it on sale", design: "Create an image", rival: "Design variations", sheet: "Sheet of designs", custom: "My block", write: "Write the texts", make: "Listing from a template" };
 /** The texts of a listing: the title at once, the rest on a touch. */
 function Texts({ title, description, tags }: { title: string; description: string; tags: string[] }) {
   const { t, colors } = usePrefs();
@@ -45,6 +45,7 @@ export default function Flow() {
   const [selling, setSelling] = useState<FlowDraft | null>(null);
   /** A photo is leaving: nothing is published with it meanwhile. */
   const [removing, setRemoving] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const [problem, setProblem] = useState<ApiError | null>(null);
 
   async function send(body: Record<string, unknown>) {
@@ -121,12 +122,13 @@ export default function Flow() {
 
         {run && !ask && run.state === "running" && (
           <Card>
-            <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><ActivityIndicator color={colors.blue} /><Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 18 }}>{t("In progress")}</Text></View>
+            <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><ActivityIndicator color={colors.blue} /><Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 18 }}>{run.block && blockNames[run.block] ? t(blockNames[run.block]!) : t("In progress")}</Text></View>
             <Body muted>{t("You can close the app. You will be told.")}</Body>
+            <Button label={t("Stop this run")} kind="quiet" onPress={() => setStopping(true)} />
           </Card>
         )}
         {run && run.state === "running" && !ask && run.image ? <Picture shop={params.shop} id={run.image} large fit="contain" style={{ width: "100%", aspectRatio: 1 }} /> : null}
-        {run?.state === "failed" && <Card><Text style={{ color: colors.danger, fontFamily: font.bold, fontSize: 17 }}>{t("Stopped")}</Text>{run.error ? <Body>{run.error}</Body> : null}<Body muted>{t("Try again from starscale.app.")}</Body></Card>}
+        {run?.state === "failed" && <Card><Text style={{ color: colors.danger, fontFamily: font.bold, fontSize: 17 }}>{t("Stopped")}</Text>{run.error ? <Body>{run.error}</Body> : null}<Button label={t("Try again")} onPress={() => send({ action: "resume" })} /></Card>}
 
         {drafts.length > 0 && original(true)}
         {drafts.map((draft) => (
@@ -142,6 +144,7 @@ export default function Flow() {
 
         {problem && <Failure error={problem} retry={() => setProblem(null)} />}
         <Button label={t("Back")} kind="quiet" onPress={() => (router.canGoBack() ? router.back() : router.replace("/flows"))} />
+        <Confirm danger visible={stopping} title={t("Stop this run?")} text={t("What is already made is kept. Credits already used are not given back.")} action={t("Stop this run")} onCancel={() => setStopping(false)} onConfirm={async () => { await send({ action: "stop" }); setStopping(false); }} />
         <Confirm visible={selling !== null} title={t("Put this listing on sale?")} text={t("Etsy charges ${amount} to {shop} for this listing.", { amount: (run?.fee_usd ?? 0.2).toFixed(2), shop: shop?.name ?? "" })} action={t("Publish")} onCancel={() => setSelling(null)} onConfirm={async () => { const draft = selling; if (draft) await send({ action: "publish", draft: draft.run }); setSelling(null); }} />
       </Page>
     </KeyboardAvoidingView>

@@ -6,12 +6,13 @@ import { useShops } from "@/lib/shops";
 
 export default function Tools() {
   const { t, colors } = usePrefs();
-  const { shop } = useShops();
+  const { shop, templates } = useShops();
   const router = useRouter();
   const tools = [
-    { href: "/flows", name: "StarFlow", text: t("Approve what your flows made"), accent: "#71B9FF" },
+    ...(templates ? [{ href: "/create", name: t("Create a listing"), text: t("A design becomes an Etsy draft"), accent: "#2047FD" }] as const : []),
     { href: "/ideas", name: t("Product ideas"), text: t("Find what buyers want"), accent: "#7C5CFF" },
-    { href: "/tool/ai", name: t("AI Listings"), text: t("Turn textures into listing photos"), accent: "#2047FD" },
+    { href: "/flows", name: "StarFlow", text: t("Approve what your flows made"), accent: "#71B9FF" },
+    { href: "/tool/ai", name: t("Listing photos"), text: t("Turn textures into listing photos"), accent: "#2047FD" },
     { href: "/tool/sheets", name: t("Sheet Sync"), text: t("Orders to a sheet, tracking to Etsy"), accent: "#1AB86B" },
     { href: "/tool/cleandrop", name: t("CleanDrop"), text: t("Clean images in a batch"), accent: "#FA850F" },
   ] as const;

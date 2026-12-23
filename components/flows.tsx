@@ -8,12 +8,14 @@ import { useData } from "@/lib/useData";
 
 export type FlowState = "running" | "asking" | "failed" | "done" | "cancelled";
 export type FlowRow = { id: string; name: string; state: FlowState; created: string; image: string | null; drafts: number };
+/** A run of another shop of the account: it opens in that shop. */
+export type OtherRun = FlowRow & { shop: string; shopName: string };
 export type FlowDraft = { run: string; title: string; cover: string | null; published: boolean; url: string | null; description: string; tags: string[]; photos: string[]; sheet: Sheet | null };
 /** What the seller plugged into "Confirm on my phone". */
 export type Shown = { kind: "listing"; draft: FlowDraft } | { kind: "image"; asset: string } | { kind: "photo"; path: string } | { kind: "text"; text: string }
   | { kind: "fact"; name: "title" | "price" | "score"; value: string | number } | { kind: "product"; product: { id: number; title: string; photo: string | null } };
 export type FlowDetail = FlowRow & {
-  error: string | null; spent: number; product: string | null; /** The product of the market it started from. */ source: { id: number; title: string; photo: string | null } | null; results: FlowDraft[]; images: string[]; can_publish: boolean; fee_usd: number;
+  error: string | null; /** The kind of block at work. */ block?: string | null; spent: number; product: string | null; /** The product of the market it started from. */ source: { id: number; title: string; photo: string | null } | null; results: FlowDraft[]; images: string[]; can_publish: boolean; fee_usd: number;
   ask: { /** The seller's own words on the buttons. */ yes?: string; no?: string; /** Null when nothing is plugged: everything is shown. */ items?: Shown[] | null; place: string; note: string; images: string[]; image: string | null; photos: string[]; texts: { title: string; description: string; tags: string[] } | null; draft: FlowDraft | null; redo: { from: string; credits: number; kind?: "image" | "listing"; /** The block the seller chose, and which one when several are alike. */ type?: string; rank?: number }[]; /** What the seller chose to see here. */ show: { source: boolean; image: boolean; listing: boolean }; /** Drafts that a yes puts on sale. */ sells: number } | null;
 };
 export const flowsPath = (shop: string) => `/api/mobile/v1/flows?shop=${shop}`;
@@ -40,19 +42,20 @@ export function Plugged({ shop, items, onOriginal, removal }: { shop: string; it
   );
 }
 
-/** On Today, only when a flow of this shop waits for an answer. */
+/** On Today, only when a flow waits for an answer, in this shop or in another one of the account. */
 export function Waiting({ shop, active }: { shop: string; active: boolean }) {
   const { t } = usePrefs();
   const router = useRouter();
-  const runs = useData<{ runs: FlowRow[] }>(flowsPath(shop), active ? 60_000 : 0).data?.runs.filter((run) => run.state === "asking") ?? [];
+  const found = useData<{ runs: FlowRow[]; others?: OtherRun[] }>(flowsPath(shop), active ? 60_000 : 0).data;
+  const runs: (FlowRow & { shop?: string; shopName?: string })[] = [...(found?.runs ?? []), ...(found?.others ?? [])].filter((run) => run.state === "asking");
   const first = runs[0];
   if (!first) return null;
   return (
-    <Pressable accessibilityRole="button" onPress={() => router.push(runs.length === 1 ? { pathname: "/flow", params: { shop, run: first.id } } : "/flows")} style={{ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: "#2047FD", minHeight: 72, marginBottom: 14 }}>
-      {first.image ? <Picture shop={shop} id={first.image} style={{ width: 72, height: 72 }} /> : null}
+    <Pressable accessibilityRole="button" onPress={() => router.push(runs.length === 1 ? { pathname: "/flow", params: { shop: first.shop ?? shop, run: first.id } } : "/flows")} style={{ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: "#2047FD", minHeight: 72, marginBottom: 14 }}>
+      {first.image ? <Picture shop={first.shop ?? shop} id={first.image} style={{ width: 72, height: 72 }} /> : null}
       <View style={{ flex: 1, paddingVertical: 12, paddingLeft: first.image ? 0 : 16 }}>
         <Text style={{ color: "#fff", fontFamily: font.bold, fontSize: 17 }}>{t("Waiting for your OK")}</Text>
-        <Text numberOfLines={1} style={{ color: "#fff", fontFamily: font.regular, fontSize: 14 }}>{runs.length > 1 ? t("{count} flows", { count: runs.length }) : first.name || "StarFlow"}</Text>
+        <Text numberOfLines={1} style={{ color: "#fff", fontFamily: font.regular, fontSize: 14 }}>{runs.length > 1 ? t("{count} flows", { count: runs.length }) : [first.name || "StarFlow", first.shopName].filter(Boolean).join(" · ")}</Text>
       </View>
       <Text style={{ color: "#fff", fontSize: 24, paddingRight: 16 }}>›</Text>
     </Pressable>

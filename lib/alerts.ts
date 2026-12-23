@@ -100,7 +100,7 @@ export function preview(tone: Tone, vibrate: boolean, custom?: CustomTone) {
 
 export const pushRegistered = async () => (await AsyncStorage.getItem("push-registered")) === "1";
 
-export type Entry = { id: string; kind: Kind | "test" | "flow" | "announcement"; title: string; body: string; at: number };
+export type Entry = { id: string; kind: Kind | "test" | "flow" | "announcement"; title: string; body: string; at: number; /** The run a StarFlow alert is about, and its shop. */ store?: string; run?: string };
 const HISTORY = "alert-history";
 export const readHistory = async (): Promise<Entry[]> => JSON.parse((await AsyncStorage.getItem(HISTORY)) ?? "[]") as Entry[];
 async function remember(entry: Entry) {
@@ -114,16 +114,21 @@ export function listenForAlerts() {
   const received = Notifications.addNotificationReceivedListener((notification) => {
     const content = notification.request.content;
     const kind = (content.data?.kind as Entry["kind"]) ?? "test";
-    void remember({ id: notification.request.identifier, kind, title: content.title ?? "", body: content.body ?? "", at: Date.now() });
+    void remember({ id: notification.request.identifier, kind, title: content.title ?? "", body: content.body ?? "", at: Date.now(), ...(typeof content.data?.store === "string" ? { store: content.data.store } : {}), ...(typeof content.data?.run === "string" ? { run: content.data.run } : {}) });
   });
   return () => received.remove();
 }
+
+let touchedAlert = false;
+/** True once the app was opened by an alert: it must not restart under the person who came to answer. */
+export const openedByAlert = () => touchedAlert || Notifications.getLastNotificationResponse() !== null;
 
 /** A touch on a StarFlow alert, whether the app was open, asleep or closed. Each touch is followed once. */
 export function listenForTaps(open: (to: { store: string; run?: string }) => void) {
   let last = "";
   const follow = (response: Notifications.NotificationResponse | null) => {
     const data = response?.notification.request.content.data, id = response?.notification.request.identifier ?? "";
+    if (response) touchedAlert = true;
     if (!response || data?.kind !== "flow" || typeof data.store !== "string" || id === last) return;
     last = id;
     Notifications.clearLastNotificationResponse();
