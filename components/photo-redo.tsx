@@ -65,9 +65,9 @@ export function RedoBar({ redo, uri, shot, looking, onLook, send }: {
     <View style={{ gap: 10 }}>
       {open?.error ? <Text accessibilityRole="alert" style={{ color: colors.danger, fontFamily: font.medium, fontSize: 15, lineHeight: 21 }}>{open.error}</Text> : null}
       {!fixing && says}
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <View style={{ flex: 2 }}><Button label={t("Fix")} kind="quiet" onPress={() => { setProblem(""); setFixing(true); }} /></View>
-        {redo.again !== null && <View style={{ flex: 3 }}><Button label={priced(t("Regenerate"), redo.again)} kind="quiet" onPress={() => ask("again", "", [])} /></View>}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        <View style={{ flexGrow: 1 }}><Button label={t("Fix")} kind="quiet" onPress={() => { setProblem(""); setFixing(true); }} /></View>
+        {redo.again !== null && <View style={{ flexGrow: 1 }}><Button label={priced(t("Regenerate"), redo.again)} kind="quiet" onPress={() => ask("again", "", [])} /></View>}
       </View>
       {redo.versions.length > 0 && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
