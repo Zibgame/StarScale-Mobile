@@ -156,7 +156,7 @@ export function Page({ children, refresh, refreshing, standalone, footer }: { /*
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
     {standalone && <TopBar />}
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingTop: 20, paddingBottom: 60 + (standalone && !footer ? insets.bottom : 0), gap: 14 }} refreshControl={refresh ? <RefreshControl tintColor={colors.blue} refreshing={refreshing ?? pulling} onRefresh={() => { setPulling(true); refresh(); setTimeout(() => setPulling(false), 800); }} /> : undefined}>
+    <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: 20, paddingTop: 20, paddingBottom: 60 + (standalone && !footer ? insets.bottom : 0), gap: 14 }} refreshControl={refresh ? <RefreshControl tintColor={colors.blue} refreshing={refreshing ?? pulling} onRefresh={() => { setPulling(true); refresh(); setTimeout(() => setPulling(false), 800); }} /> : undefined}>
       {children}
     </ScrollView>
     {footer ? <View style={{ gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 + insets.bottom, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.rule }}>{footer}</View> : null}

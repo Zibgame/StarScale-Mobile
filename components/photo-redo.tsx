@@ -20,8 +20,8 @@ const thin = (points: Mark): Mark => (points.length <= POINTS_MOST ? points : Ar
 const newId = () => "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
 /** Under the photo of a draft: fix it, make it again, or choose between the old one and the new one. The draft changes only on "Use this photo". */
-export function RedoBar({ redo, uri, shot, looking, onLook, send }: {
-  redo: PhotoRedo; /** The photo in use. */ uri: string; /** The address of a file of the shop. */ shot: (asset: string) => string;
+export function RedoBar({ redo, live, uri, shot, looking, onLook, send }: {
+  redo: PhotoRedo; /** On sale: the button says that the listing itself changes. */ live: boolean; /** The photo in use. */ uri: string; /** The address of a file of the shop. */ shot: (asset: string) => string;
   /** The version shown in the place of the photo, if any. */ looking: string | null; onLook: (asset: string | null) => void; send: SendRedo;
 }) {
   const { t, colors } = usePrefs();
@@ -57,8 +57,9 @@ export function RedoBar({ redo, uri, shot, looking, onLook, send }: {
           <Choice label={t("After")} on={looking !== null} onPress={() => onLook(other)} />
         </View>
         {says}
-        <Button label={ready ? t("Use this photo") : t("Use this version")} onPress={async () => { if (await press(() => send({ action: "use_photo", image: redo.image, asset: other }))) leave(); }} />
+        <Button label={live ? t("Republish with this photo") : ready ? t("Use this photo") : t("Use this version")} onPress={async () => { if (await press(() => send({ action: "use_photo", image: redo.image, asset: other, live }))) leave(); }} />
         <Button label={ready ? t("Keep the old one") : t("Cancel")} kind="quiet" onPress={async () => { if (!ready) leave(); else if (await press(() => send({ action: "keep_photo", redo: open!.id }))) leave(); }} />
+        {live && <Body muted>{t("Your listing changes on Etsy right away, at no cost.")}</Body>}
       </View>
     );
   return (

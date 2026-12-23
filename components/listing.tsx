@@ -8,7 +8,7 @@ import { API } from "@/lib/config";
 import { font, usePrefs } from "@/lib/prefs";
 
 /** A file of the shop (`asset`) or one its template keeps (`kept`); `image` is its number on the Etsy draft. */
-export type SheetPhoto = ({ asset: string } | { kept: string }) & { image?: number; /** Only for a photo made for this draft, while it is not on sale. */ redo?: PhotoRedo };
+export type SheetPhoto = ({ asset: string } | { kept: string }) & { image?: number; /** Only for a photo StarScale made for this listing. */ redo?: PhotoRedo };
 /** The whole listing, as a buyer will find it. */
 export type Sheet = {
   title: string; description: string; tags: string[]; photos: SheetPhoto[];
@@ -113,7 +113,7 @@ export function Tags({ tags }: { tags: string[] }) {
 }
 
 /** `onRemove` takes one photo off the draft, by its Etsy number; without it the photos are only looked at. `onRedo`: a photo can be fixed or made again. */
-export function ListingSheet({ shop, sheet, onRemove, onRedo }: { shop: string; sheet: Sheet; onRedo?: SendRedo; onRemove?: (image: number) => Promise<unknown> }) {
+export function ListingSheet({ shop, sheet, live = false, onRemove, onRedo }: { shop: string; sheet: Sheet; /** Already on sale. */ live?: boolean; onRedo?: SendRedo; onRemove?: (image: number) => Promise<unknown> }) {
   const { t, colors, locale } = usePrefs();
   const money = (value: number) => new Intl.NumberFormat(locale, { style: "currency", currency: sheet.price?.currency ?? "USD" }).format(value);
   const { price, days } = sheet;
@@ -133,7 +133,7 @@ export function ListingSheet({ shop, sheet, onRemove, onRedo }: { shop: string; 
   return (
     <View style={{ gap: 14 }}>
       <Gallery shots={photos.map((photo) => { const version = looked(photo); return shopShot(shop, version ? { asset: version } : photo); })} onRemove={removal} onAt={setAt} />
-      {redo && current && <RedoBar key={redo.image} redo={redo} uri={shopShot(shop, current)} shot={(asset) => shopShot(shop, { asset })} looking={looked(current)} onLook={(asset) => setLook((before) => ({ ...before, [redo.open?.id ?? redo.asset]: asset }))} send={onRedo!} />}
+      {redo && current && <RedoBar key={redo.image} redo={redo} live={live} uri={shopShot(shop, current)} shot={(asset) => shopShot(shop, { asset })} looking={looked(current)} onLook={(asset) => setLook((before) => ({ ...before, [redo.open?.id ?? redo.asset]: asset }))} send={onRedo!} />}
       {price && <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 24, letterSpacing: -0.6 }}>{price.from === price.to ? money(price.from) : `${money(price.from)} – ${money(price.to)}`}</Text>}
       <Text selectable style={{ color: colors.ink, fontFamily: font.bold, fontSize: 18, lineHeight: 25 }}>{sheet.title}</Text>
       {sheet.description ? <Long>{sheet.description}</Long> : null}

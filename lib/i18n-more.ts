@@ -315,6 +315,8 @@ export const more: Record<string, Row> = {
   "Regenerate with this remark": ["Regenerar con este comentario", "Mit diesem Hinweis neu erzeugen", "Rigenera con questa nota", "Gerar de novo com esta observação"],
   "Making the new photo…": ["Creando la nueva foto…", "Neues Foto entsteht…", "Nuova foto in corso…", "Criando a nova foto…"],
   "Use this photo": ["Usar esta foto", "Dieses Foto nehmen", "Usa questa foto", "Usar esta foto"],
+  "Republish with this photo": ["Volver a publicar con esta foto", "Mit diesem Foto neu veröffentlichen", "Ripubblica con questa foto", "Publicar de novo com esta foto"],
+  "Your listing changes on Etsy right away, at no cost.": ["Tu anuncio cambia en Etsy al momento, sin coste.", "Dein Angebot ändert sich sofort auf Etsy, kostenlos.", "La tua inserzione cambia subito su Etsy, senza costi.", "O seu anúncio muda logo na Etsy, sem custos."],
   "Use this version": ["Usar esta versión", "Diese Version nehmen", "Usa questa versione", "Usar esta versão"],
   "Keep the old one": ["Conservar la anterior", "Das alte behalten", "Tieni quella di prima", "Manter a antiga"],
   "Other versions": ["Otras versiones", "Andere Versionen", "Altre versioni", "Outras versões"],

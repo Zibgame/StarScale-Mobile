@@ -303,6 +303,8 @@ const fr: Record<string, string> = {
  "Regenerate with this remark": "Régénérer avec cette remarque",
  "Making the new photo…": "Nouvelle photo en cours…",
  "Use this photo": "Utiliser cette photo",
+ "Republish with this photo": "Republier avec cette photo",
+ "Your listing changes on Etsy right away, at no cost.": "Votre annonce change tout de suite sur Etsy, sans frais.",
  "Use this version": "Utiliser cette version",
  "Keep the old one": "Garder l’ancienne",
  "Other versions": "Autres versions",

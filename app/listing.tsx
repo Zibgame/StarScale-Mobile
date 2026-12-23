@@ -66,7 +66,7 @@ export default function Listing() {
         {run.unsent && <Body style={{ color: colors.danger }}>{run.unsent}</Body>}
         {problem && <Failure error={problem} retry={() => setProblem(null)} />}
         {run.published?.url && <Button label={`${t("See it on Etsy")} ↗`} kind="quiet" onPress={() => Linking.openURL(run.published!.url!)} />}
-        {run.sheet && shop ? <ListingSheet shop={shop.id} sheet={run.sheet} onRemove={draft ? remove : undefined} onRedo={draft ? redo : undefined} /> : (
+        {run.sheet && shop ? <ListingSheet shop={shop.id} sheet={run.sheet} live={Boolean(run.published)} onRemove={draft ? remove : undefined} onRedo={run.state === "done" ? redo : undefined} /> : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             {run.photos.map((photo, index) => (
               <View key={index} accessible accessibilityLabel={`${t("Image {count}", { count: index + 1 })}${photo.state === "failed" ? `, ${t("Not made")}` : ""}`} style={{ width: "48%", aspectRatio: 1, backgroundColor: "#050A22", alignItems: "center", justifyContent: "center", borderWidth: photo.state === "failed" ? 2 : 0, borderColor: colors.danger }}>

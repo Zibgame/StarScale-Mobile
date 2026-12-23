@@ -38,7 +38,7 @@ export function Plugged({ shop, items, onOriginal, removal, redoing }: { redoing
       {shots.length > 0 && <Gallery shots={[...new Set(shots)]} />}
       {items.some((item) => item.kind === "fact") && <View>{items.map((item) => item.kind === "fact" ? <Fact key={item.name} name={names[item.name]} value={typeof item.value === "number" ? new Intl.NumberFormat(locale).format(item.value) : item.value} /> : null)}</View>}
       {items.map((item, index) => item.kind === "text" ? <Long key={index}>{item.text}</Long> : null)}
-      {items.map((item) => item.kind !== "listing" ? null : item.draft.sheet ? <ListingSheet key={item.draft.run} shop={shop} sheet={item.draft.sheet} onRemove={removal(item.draft)} onRedo={redoing(item.draft)} /> : <Long key={item.draft.run}>{[item.draft.title, item.draft.description].filter(Boolean).join("\n\n")}</Long>)}
+      {items.map((item) => item.kind !== "listing" ? null : item.draft.sheet ? <ListingSheet key={item.draft.run} shop={shop} sheet={item.draft.sheet} live={Boolean(item.draft.published)} onRemove={removal(item.draft)} onRedo={redoing(item.draft)} /> : <Long key={item.draft.run}>{[item.draft.title, item.draft.description].filter(Boolean).join("\n\n")}</Long>)}
     </>
   );
 }
