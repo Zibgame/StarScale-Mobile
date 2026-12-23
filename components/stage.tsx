@@ -161,7 +161,7 @@ export function Figures({ money: at, extra = [] }: { money: Money; /** Figures t
           <Tap key={cell.key} sink={0.985} onPress={cell.onPress} state={{ selected: on }} label={`${cell.label}: ${text}`} style={[box(index), list.length % 2 && index === list.length - 1 ? { width: width - 42 } : null, on ? { backgroundColor: colors.bg } : null]}>
             {on && <View style={{ position: "absolute", left: 0, right: 0, top: -1, height: 3, backgroundColor: cell.tone }} />}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <Text numberOfLines={1} style={{ flex: 1, color: colors.muted, fontFamily: font.medium, fontSize: 14 }}>{cell.label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flex: 1, color: colors.muted, fontFamily: font.medium, fontSize: 14 }}>{cell.label}</Text>
               {cell.metric === null ? <Icon name="next" color={colors.muted} size={15} /> : <Delta value={change} />}
             </View>
             <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: cell.metric === null ? cell.tone : colors.ink, fontFamily: font.bold, fontSize: 25, lineHeight: 33, letterSpacing: -0.9, fontVariant: ["tabular-nums"] }}>{text}</Text>

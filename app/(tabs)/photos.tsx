@@ -1,3 +1,4 @@
+import { count as written } from "@/lib/i18n";
 import * as FileSystem from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library";
@@ -17,7 +18,7 @@ type State = { balance: number; cost_per_image: number; model: string; sets: { i
 
 /** The photos of a photo set, made with other textures, saved to the phone. */
 export default function Photos() {
-  const { t, colors } = usePrefs();
+  const { t, locale, colors } = usePrefs();
   const { shop } = useShops();
   const focused = useIsFocused();
   const state = useData<State>(shop ? `/api/mobile/v1/ai?shop=${shop.id}` : null, focused ? 8_000 : 0);
@@ -92,7 +93,7 @@ export default function Photos() {
       <View style={{ gap: 8 }}>
         {cost > data.balance && <Text style={{ color: colors.danger, fontFamily: font.bold, fontSize: 15 }}>{t("Not enough credits. Add some on starscale.app.")}</Text>}
         <Button label={!textures.length ? t("Choose textures") : !chosen ? t("Choose a photo set") : `${t("{count} photos", { count: images })} · ${t("{count} credits", { count: cost })}`} disabled={textures.length > 0 && (!images || cost > data.balance)} onPress={textures.length ? () => setConfirm(true) : pick} />
-        <Text style={{ color: colors.muted, fontFamily: font.regular, fontSize: 13, textAlign: "center" }}>{t("Balance: {count} credits.", { count: data.balance })}</Text>
+        <Text style={{ color: colors.muted, fontFamily: font.regular, fontSize: 13, textAlign: "center" }}>{t("Balance: {count} credits.", { count: written(locale, data.balance) })}</Text>
       </View>
     ) : undefined}>
       <Title>{t("Listing photos")}</Title>

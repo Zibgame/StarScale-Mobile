@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { Icon } from "@/components/icons";
@@ -30,7 +31,11 @@ export default function SheetSync() {
   useEffect(() => {
     if (!shop) return;
     setSheets(null); setSheet(null); setStatus(null); setPreview(null); setResult(""); setError(null);
-    call<SheetList>("list_sheets", {}, null).then((list) => { setSheets(list); if (list.sheets.length === 1) setSheet(list.sheets[0]!.sheet_id); }).catch(setError);
+    call<SheetList>("list_sheets", {}, null).then(async (list) => {
+      // The sheet used last in this shop, or the first one.
+      const last = await AsyncStorage.getItem(`sheet:${shop.id}`);
+      setSheets(list); setSheet((list.sheets.find((one) => one.sheet_id === last) ?? list.sheets[0])?.sheet_id ?? null);
+    }).catch(setError);
   }, [shop?.id]);
 
   const load = useCallback(async () => {
@@ -43,7 +48,7 @@ export default function SheetSync() {
       setError(failure as ApiError);
     }
   }, [sheet, call]);
-  useEffect(() => { void load(); }, [sheet]);
+  useEffect(() => { void load(); if (sheet && shop) void AsyncStorage.setItem(`sheet:${shop.id}`, sheet); }, [sheet]);
 
   const ready = status?.counts.ready ?? 0;
   const incoming = preview?.count ?? 0;

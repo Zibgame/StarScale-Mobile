@@ -1,3 +1,4 @@
+import { count as written } from "@/lib/i18n";
 import * as ImagePicker from "expo-image-picker";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState, type ReactNode } from "react";
@@ -37,7 +38,7 @@ export default function Create() {
 }
 
 function Form({ shop, product }: { shop: Shop; product: number | null }) {
-  const { t, colors, gap, settings, buzz } = usePrefs();
+  const { t, locale, colors, gap, settings, buzz } = usePrefs();
   const router = useRouter();
   const focused = useIsFocused();
   const state = useData<CreateHome>(listingsPath(shop.id), focused ? 20_000 : 0), data = state.data;
@@ -98,7 +99,7 @@ function Form({ shop, product }: { shop: Shop; product: number | null }) {
           {problem && <Text accessibilityRole="alert" style={{ color: colors.danger, fontFamily: font.medium, fontSize: 15, lineHeight: 21 }}>{problem.status === 0 ? t("No connection.") : problem.message}</Text>}
           {short && <Text style={{ color: colors.danger, fontFamily: font.bold, fontSize: 15 }}>{t("Not enough credits. Add some on starscale.app.")}</Text>}
           <Button label={!asset && !file ? t("Choose a design") : !set ? t("Choose a photo set") : price ? t("Create · {count} credits", { count: price }) : t("Create")} disabled={short || (Boolean(asset || file) && !ready)} onPress={asset || file ? start : pick} />
-          <Text style={{ color: colors.muted, fontFamily: font.regular, fontSize: 13, textAlign: "center" }}>{data?.balance != null ? `${t("Balance: {count} credits.", { count: data.balance })} ` : ""}{t("You get a draft. Nothing goes on sale.")}</Text>
+          <Text style={{ color: colors.muted, fontFamily: font.regular, fontSize: 13, textAlign: "center" }}>{data?.balance != null ? `${t("Balance: {count} credits.", { count: written(locale, data.balance) })} ` : ""}{t("You get a draft. Nothing goes on sale.")}</Text>
         </View>
       ) : undefined}>
         <Title>{t("New listing")}</Title>
