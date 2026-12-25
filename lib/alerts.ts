@@ -11,8 +11,9 @@ import * as Haptics from "expo-haptics";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { api, authHeader, hasToken } from "./api";
+import { CHORDS, chord, readWave } from "./chords";
 import { API } from "./config";
-import { readAlertPrefs, syncAlertPrefs, tones, updateAlertPrefs, type CustomTone, type Kind, type Tone } from "./alertPrefs";
+import { customFor, readAlertPrefs, syncAlertPrefs, toneFor, tones, updateAlertPrefs, type AlertPrefs, type CustomTone, type Kind, type Tone } from "./alertPrefs";
 import { ALERTS, EXTRA_SOUNDS, type Alert, type AppSettings, type ExtraSound } from "./settings-rules";
 
 /** Made by scripts/make-tones.mjs; installed on the phone when one is chosen. */
@@ -81,6 +82,52 @@ export async function readySounds(settings: AppSettings) {
     }
   } catch { /* The closest built-in sound plays; the next opening tries again. */ } finally { installing = false; }
   await syncAlertPrefs(settings);
+  if (await readyChords(settings)) await syncAlertPrefs(settings);
+}
+
+/** The bytes of a sale sound as a WAV; null when it cannot be had (the seller's own file, a format the server does not read). */
+async function waveOf(tone: Tone) {
+  const extra = (Object.keys(EXTRA_SOUNDS) as ExtraSound[]).find((name) => tone === `srv:${EXTRA_SOUNDS[name].id}`), source = extra ? extraFiles[extra] : toneFiles[tone];
+  if (source) return readWave(await new FileSystem.File((await Asset.fromModule(source).downloadAsync()).localUri!).bytes());
+  if (!tone.startsWith("srv:")) return null;
+  const file = new FileSystem.File(FileSystem.Paths.cache, `wave-${tone.slice(4)}.wav`);
+  if (file.exists) file.delete();
+  const id = tone.slice(4).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  const done = await FileSystem.File.downloadFileAsync(`${API}/api/mobile/v1/tones?id=${id}&as=wav`, file, { headers: authHeader() });
+  try { return readWave(await done.bytes()); } finally { done.delete(); }
+}
+/** The sale sounds in use, each made into files of 2 to 5 rings, once. True when something was added. */
+let mixing = false;
+async function readyChords(settings: AppSettings) {
+  if (!customSounds || mixing) return false;
+  mixing = true;
+  let added = false;
+  try {
+    const now: AlertPrefs = await readAlertPrefs();
+    for (const tone of new Set([undefined, ...Object.keys(now.shops)].map((shop) => toneFor(now, settings, shop, "sale")))) {
+      const custom = customFor(now, tone), key = custom ? `custom-${custom.id}` : tone;
+      if (tone === "system" || tone === "silent" || now.chords?.[key]) continue;
+      try {
+        const wave = await waveOf(tone);
+        if (!wave) continue;
+        const ids: string[] = [];
+        for (const rings of CHORDS) {
+          const file = new FileSystem.File(FileSystem.Paths.cache, `chord-${rings}.wav`);
+          if (file.exists) file.delete();
+          file.create();
+          await file.write(chord(wave, rings));
+          const { id } = await customSounds.installSoundAsync(file.uri, "wav");
+          file.delete();
+          // The module makes channels for tracking too: these files only ever ring for a sale.
+          for (const end of ["v", "q"]) await Notifications.deleteNotificationChannelAsync(`tracking-custom-${id}-${end}`).catch(() => undefined);
+          ids.push(id);
+        }
+        updateAlertPrefs((before) => ({ ...before, chords: { ...before.chords, [key]: ids } }));
+        added = true;
+      } catch { /* This sound rings one alert at a time; the next opening tries again. */ }
+    }
+  } finally { mixing = false; }
+  return added;
 }
 
 export async function createChannels() {

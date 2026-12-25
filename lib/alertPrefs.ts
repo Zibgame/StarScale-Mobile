@@ -10,7 +10,7 @@ export type Tone = (typeof tones)[number] | "custom" | `srv:${string}`;
 export type CustomTone = { id: string; uri: string; name: string };
 export type Kind = "sale" | "tracking";
 type Installed = Record<string, CustomTone & { version: number }>;
-export type AlertPrefs = { shops: Record<string, Partial<Record<Kind, boolean>> & { tones?: Partial<Record<Kind, Tone>> }>; customTone?: CustomTone; installed?: Installed };
+export type AlertPrefs = { shops: Record<string, Partial<Record<Kind, boolean>> & { tones?: Partial<Record<Kind, Tone>> }>; customTone?: CustomTone; installed?: Installed; /** By sound as its channels name it: the files holding 2, 3, 4 and 5 rings, for an order of several articles. */ chords?: Record<string, string[]> };
 /** What the versions before the settings of the account kept here too. */
 type Old = AlertPrefs & { enabled?: Record<Kind, boolean>; sounds?: Record<Kind, string>; vibrate?: Record<Kind, boolean> };
 
@@ -52,6 +52,6 @@ export async function syncAlertPrefs(settings: AppSettings) {
   const now = await readAlertPrefs(), line = <T,>(of: (kind: Alert) => T) => ({ sale: of("sale"), tracking: of("tracking") });
   await api("/api/mobile/v1/device", { method: "PUT", body: { prefs: {
     shops: now.shops, lang: settings.language, sounds: line((kind) => toneOf(now, settings.alerts[kind].sound)), vibrate: line((kind) => settings.alerts[kind].vibrate), enabled: line((kind) => settings.alerts[kind].on),
-    customToneId: now.customTone?.id, installed: Object.fromEntries(Object.entries(now.installed ?? {}).map(([key, value]) => [key, value.id])),
+    customToneId: now.customTone?.id, installed: Object.fromEntries(Object.entries(now.installed ?? {}).map(([key, value]) => [key, value.id])), chords: now.chords ?? {},
   } } }).catch(() => undefined);
 }
