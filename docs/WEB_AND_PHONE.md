@@ -15,6 +15,10 @@ Kept up to date with each feature. "Phone" is this app, version 2 (23/12/2026). 
 | Listings | Design + template → draft | yes | Create |
 | | Publish, schedule, unschedule, try again | yes | Create, one listing |
 | | Correct or redo a photo of the draft | yes | one listing |
+| | Text on the photos: with, without, by the AI; what it says | yes | Create |
+| | Hide or show the text of a listing already made | yes | one listing |
+| | Day of sale (today, tomorrow, the day after) at the best time | phone only | one listing, one flow |
+| | Text style of a template | no | site |
 | | Edit the text or the price of a draft | no | site, Etsy |
 | | Edit templates | no | site |
 | Photos | Generate with a photo set, redo, save | yes | Photos |

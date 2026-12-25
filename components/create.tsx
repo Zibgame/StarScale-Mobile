@@ -1,5 +1,6 @@
 import { Image, type ImageStyle, type StyleProp } from "react-native";
 import type { Sheet } from "@/components/listing";
+import type { RunText, SetText } from "@/components/photo-text";
 import { authHeader } from "@/lib/api";
 import { API } from "@/lib/config";
 
@@ -9,13 +10,13 @@ export type ListingRun = { id: string; title: string; state: RunState; published
 export type LibraryItem = Omit<ListingRun, "cover"> & { off: boolean; gone: boolean; drafted: boolean; photos: string[] };
 /** What "Create a listing" starts from, for one shop. `balance` is null when this account does not pay. */
 export type CreateHome = {
-  templates: { id: string; name: string; category: string | null; cover: string | null; photoSet: string | null; keepsTexts: boolean }[];
-  sets: { id: string; name: string; photos: number; cover: string | null; credits: number }[];
+  templates: { id: string; name: string; category: string | null; cover: string | null; photoSet: string | null; /** Who writes the letters, when the template says so. */ textBy?: "after" | "ai" | null; keepsTexts: boolean }[];
+  sets: { id: string; name: string; photos: number; cover: string | null; credits: number; /** Absent until the site says it. */ text?: SetText }[];
   texts: { standard: number; best: number }; balance: number | null; designs: string[]; runs: ListingRun[];
 };
 export type ListingView = {
   id: string; state: RunState; stage: "photos" | "texts" | "draft" | "options" | "details" | "pictures" | "links" | "check"; error: string | null; photos: { state: "waiting" | "done" | "failed"; asset: string | null }[];
-  sent: number; pictures: number; title: string; published: { at: string; url: string | null } | null; schedule: { at: string; zone: string } | null; unsent: string | null; created: string; /** Deleted on Etsy since. */ gone?: boolean; /** It was on sale and no longer is. */ off?: boolean; drafted: boolean; sheet: Sheet | null; fee_usd: number;
+  sent: number; pictures: number; title: string; published: { at: string; url: string | null } | null; schedule: { at: string; zone: string } | null; unsent: string | null; created: string; /** Deleted on Etsy since. */ gone?: boolean; /** It was on sale and no longer is. */ off?: boolean; drafted: boolean; text?: RunText | null; sheet: Sheet | null; fee_usd: number;
 };
 export const listingsPath = (shop: string) => `/api/mobile/v1/listings?shop=${shop}`;
 

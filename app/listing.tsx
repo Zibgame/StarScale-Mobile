@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Text, View } from "react-native";
 import { listingsPath, ShopShot, stageWords, type ListingView } from "@/components/create";
 import { ListingSheet } from "@/components/listing";
+import { TextSwitch } from "@/components/photo-text";
+import { SaleDay } from "@/components/sale-day";
 import { Body, Bones, Button, Confirm, Failure, Page } from "@/components/ui";
 import { When } from "@/components/when";
 import { chime } from "@/lib/alerts";
@@ -23,7 +25,7 @@ export default function Listing() {
   const state = useData<ListingView>(shop && params.run ? `${listingsPath(shop.id)}&run=${params.run}` : null, focused && !over ? 4_000 : 0);
   const run = state.data;
   // Nothing moves any more once it is finished: the phone stops asking, unless one of its photos is being made again.
-  const ended = run !== null && run.state !== "running", still = ended && !run.sheet?.photos.some((photo) => photo.redo?.open?.state === "making");
+  const ended = run !== null && run.state !== "running", still = ended && !run.text?.change && !run.sheet?.photos.some((photo) => photo.redo?.open?.state === "making");
   if (still !== over) setOver(still);
   const [asking, setAsking] = useState<"publish" | "cancel" | "delete" | null>(null);
   const [removing, setRemoving] = useState(false), [timing, setTiming] = useState(false);
@@ -63,7 +65,7 @@ export default function Listing() {
   const fee = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(run?.fee_usd ?? 0.2), gone = done && Boolean(run?.gone), draft = done && !gone && !run?.published;
   const says = !run ? "" : gone ? t("No longer on Etsy") : run.off ? t("Off sale") : run.published ? t("Published") : run.state === "done" ? t("Your draft is ready") : run.state === "failed" ? t("It stopped here") : run.state === "cancelled" ? t("Given up") : stageWords(run, t);
   return (
-    <Page standalone about={shop?.name} refresh={state.refresh} footer={draft ? <View style={{ flexDirection: "row", gap: 10 }}>{!run?.schedule && <View style={{ flex: 1 }}><Button label={t("Schedule")} kind="quiet" disabled={removing} onPress={() => setTiming(true)} /></View>}<View style={{ flex: 1.3 }}><Button label={t("Publish · ${amount}", { amount: fee })} disabled={removing} onPress={() => setAsking("publish")} /></View></View> : gone ? <Button label={t("Make the draft again, for free")} onPress={() => act("remake")} /> : run?.state === "failed" ? (
+    <Page standalone about={shop?.name} refresh={state.refresh} footer={draft ? <View style={{ flexDirection: "row", gap: 10 }}>{!run?.schedule && <View style={{ flex: 1 }}><Button label={t("Schedule")} kind="quiet" disabled={removing} onPress={() => setTiming(true)} /></View>}<View style={{ flex: 1.3 }}><Button label={t("Publish · ${amount}", { amount: fee })} disabled={removing || Boolean(run?.text?.change)} onPress={() => setAsking("publish")} /></View></View> : gone ? <Button label={t("Make the draft again, for free")} onPress={() => act("remake")} /> : run?.state === "failed" ? (
       <View style={{ flexDirection: "row", gap: 10 }}>
         <View style={{ flex: 1 }}><Button label={t("Give up")} kind="quiet" onPress={() => setAsking("cancel")} /></View>
         <View style={{ flex: 1 }}><Button label={t("Go on")} onPress={() => act("resume")} /></View>
@@ -78,10 +80,14 @@ export default function Listing() {
         {run.state === "running" && <Body muted>{run.error ? t("Trying again by itself.") : t("You can close the app. It goes on without you.")}</Body>}
         {run.state === "failed" && <><Body style={{ color: colors.danger }}>{run.error ?? ""}</Body><Body muted>{t("What is done is kept, and not paid twice.")}</Body></>}
         {gone && <Body muted>{t("It was deleted there. Its photos and texts are kept here.")}</Body>}
-        {run.schedule && !run.published && <View style={{ borderWidth: 1, borderColor: colors.blue, padding: 16, gap: 12 }}><Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 17, lineHeight: 23 }}>{t("Goes on sale by itself on {date}.", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(run.schedule.at)) })}</Text>{draft && <View style={{ flexDirection: "row", gap: 10 }}><View style={{ flex: 1 }}><Button label={t("Do not publish")} kind="quiet" onPress={() => act("unschedule")} /></View><View style={{ flex: 1 }}><Button label={t("Change")} kind="quiet" onPress={() => setTiming(true)} /></View></View>}</View>}
+        {(draft || (run.schedule && !run.published)) && <View style={{ borderWidth: 1, borderColor: run.schedule ? colors.blue : colors.rule, padding: 16, gap: 14 }}>
+          {draft ? <SaleDay at={run.schedule?.at ?? null} fee={fee} shop={shop?.name ?? ""} disabled={removing || Boolean(run.text?.change)} onPick={async (body) => { await redo(body); buzz("done"); }} /> : <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 17, lineHeight: 23 }}>{t("Goes on sale by itself on {date}.", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(run.schedule!.at)) })}</Text>}
+          {draft && run.schedule && <View style={{ flexDirection: "row", gap: 10 }}><View style={{ flex: 1 }}><Button label={t("Do not publish")} kind="quiet" onPress={() => act("unschedule")} /></View><View style={{ flex: 1 }}><Button label={t("Another time")} kind="quiet" onPress={() => setTiming(true)} /></View></View>}
+        </View>}
         {run.unsent && <Body style={{ color: colors.danger }}>{run.unsent}</Body>}
         {problem && <Failure error={problem} retry={() => setProblem(null)} />}
         {run.published?.url && !gone && <Button label={`${t("See it on Etsy")} ↗`} kind="quiet" onPress={() => Linking.openURL(run.published!.url!)} />}
+        {done && !gone && run.text && <TextSwitch text={run.text} live={Boolean(run.published)} onSend={redo} />}
         {run.sheet && shop ? <ListingSheet shop={shop.id} sheet={run.sheet} live={Boolean(run.published)} onRemove={draft ? remove : undefined} onRedo={done && !gone ? redo : undefined} /> : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             {run.photos.map((photo, index) => (

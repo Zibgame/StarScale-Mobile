@@ -2,6 +2,7 @@ import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Compare, ListingSheet, shopShot } from "@/components/listing";
+import { SaleDay } from "@/components/sale-day";
 import { flowsPath, Picture, Plugged, type FlowDetail, type FlowDraft } from "@/components/flows";
 import { Body, Bones, Button, Card, Choice, Confirm, Failure, Label, Page, Row, Title } from "@/components/ui";
 import { chime } from "@/lib/alerts";
@@ -147,6 +148,8 @@ export default function Flow() {
             {draft.sheet ? <ListingSheet shop={params.shop} sheet={draft.sheet} live={Boolean(draft.published)} onRemove={removal(draft)} onRedo={redoing(draft)} /> : <><Photos shop={params.shop} ids={draft.photos.length ? draft.photos : draft.cover ? [draft.cover] : []} />
             <Texts title={draft.title} description={draft.description} tags={draft.tags} /></>}
             {draft.published ? <Label style={{ color: colors.ok }}>{t("Published")}</Label> : run?.can_publish ? <Button label={t("Publish · ${amount}", { amount: run.fee_usd.toFixed(2) })} disabled={removing} onPress={() => setSelling(draft)} /> : null}
+            {!draft.published && run?.can_publish && <SaleDay at={draft.schedule?.at ?? null} fee={run.fee_usd.toFixed(2)} shop={shop?.name ?? ""} disabled={removing} onPick={async (body) => { await redoing(draft)?.(body); buzz("done"); }} />}
+            <Button label={t("Open the listing")} kind="quiet" onPress={() => router.push({ pathname: "/listing", params: { shop: params.shop, run: draft.run } })} />
           </Card>
         ))}
         {run && !ask && run.state !== "running" && !drafts.length && run.images.length > 0 && <Photos shop={params.shop} ids={run.images} />}

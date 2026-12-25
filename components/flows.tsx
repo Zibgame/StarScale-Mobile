@@ -13,7 +13,7 @@ export type FlowState = "running" | "asking" | "failed" | "done" | "cancelled";
 export type FlowRow = { id: string; name: string; state: FlowState; created: string; image: string | null; drafts: number };
 /** A run of another shop of the account: it opens in that shop. */
 export type OtherRun = FlowRow & { shop: string; shopName: string };
-export type FlowDraft = { run: string; title: string; cover: string | null; published: boolean; url: string | null; description: string; tags: string[]; photos: string[]; sheet: Sheet | null };
+export type FlowDraft = { run: string; title: string; cover: string | null; published: boolean; url: string | null; description: string; tags: string[]; photos: string[]; sheet: Sheet | null; /** When it goes on sale by itself. */ schedule?: { at: string; zone: string } | null };
 /** What the seller plugged into "Confirm on my phone". */
 export type Shown = { kind: "listing"; draft: FlowDraft } | { kind: "image"; asset: string } | { kind: "photo"; path: string } | { kind: "text"; text: string }
   | { kind: "fact"; name: "title" | "price" | "score"; value: string | number } | { kind: "product"; product: { id: number; title: string; photo: string | null } };

@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { listingsPath, ShopShot, stateWords, type CreateHome, type ListingView } from "@/components/create";
 import { etsyPage, marketShot } from "@/components/listing";
+import { TextPick, wordless, type TextChoice } from "@/components/photo-text";
 import { Icon } from "@/components/icons";
 import { Body, Bones, Button, Choice, Empty, Failure, Head, Page, Strip, Tap, Title } from "@/components/ui";
 import { chime } from "@/lib/alerts";
@@ -48,6 +49,7 @@ function Form({ shop, product }: { shop: Shop; product: number | null }) {
   const [chosenSet, setChosenSet] = useState<string | null>(null);
   const [level, setLevel] = useState<"standard" | "best">("standard");
   const [note, setNote] = useState("");
+  const [words, setWords] = useState<TextChoice>({});
   const [inspired, setInspired] = useState(product !== null);
   const [problem, setProblem] = useState<ApiError | null>(null);
   // Kept between two tries: a second touch after a lost answer is the same listing, not a second one. A new choice is a new listing.
@@ -79,7 +81,7 @@ function Form({ shop, product }: { shop: Shop; product: number | null }) {
         // Sent once: a second try starts from the file already in the shop.
         setAsset(texture);
       }
-      const run = await api<ListingView>("/api/mobile/v1/listings", { body: { action: "start", shop: shop.id, id: number.current, template: template.id, texture, photoSet: set.id, level, note: note.trim(), link: product && inspired ? etsyPage(product) : "", agreed: price } });
+      const run = await api<ListingView>("/api/mobile/v1/listings", { body: { action: "start", shop: shop.id, id: number.current, template: template.id, texture, photoSet: set.id, ...(set.text?.photos ? { text: words } : {}), level, note: note.trim(), link: product && inspired ? etsyPage(product) : "", agreed: price } });
       number.current = uuid();
       setAsset(null); setFile(null); setNote("");
       buzz("done"); chime(settings, "go");
@@ -91,7 +93,7 @@ function Form({ shop, product }: { shop: Shop; product: number | null }) {
     }
   }
 
-  const ready = Boolean(template && set && (asset || file));
+  const ready = Boolean(template && set && (asset || file)) && !(set?.text?.photos && wordless(words));
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <Page refresh={state.refresh} footer={template ? (
@@ -129,6 +131,7 @@ function Form({ shop, product }: { shop: Shop; product: number | null }) {
               <Strip>{data.sets.map((item) => <Choice key={item.id} label={`${item.name} · ${t("{count} photos", { count: item.photos })}`} on={set?.id === item.id} onPress={() => { setChosenSet(item.id); changed(); }} />)}</Strip>
             </>}
             {data.sets.length === 0 && <Body muted>{t("This shop has no photo set yet. Build one on starscale.app, AI Listings.")}</Body>}
+            {set?.text && <TextPick set={template.textBy ? { ...set.text, by: template.textBy } : set.text} choice={words} onChange={(next) => { setWords(next); changed(); }} />}
             {writes && <>
               <Head>{t("Title, description, tags")}</Head>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
