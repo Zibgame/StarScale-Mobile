@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { Body, Button, Choice, Confirm, Head, Problem, Row } from "@/components/ui";
+import { Icon } from "@/components/icons";
+import { Body, Button, Choice, Confirm, Head, Problem, Row, Tap } from "@/components/ui";
 import type { ApiError } from "@/lib/api";
 import { font, usePrefs } from "@/lib/prefs";
 
-/** What one listing asks for its text. What is absent stays as the photo set says. */
+/** What one listing asks for its text. Without `show: "yes"`, the photos have none. */
 export type TextChoice = { show?: "yes" | "no"; by?: "after" | "ai"; says?: "initials" | "name" | "words"; words?: string };
 /** What the photo set says by itself. */
 export type SetText = { photos: number; by: "after" | "ai"; initials: boolean };
@@ -14,23 +15,29 @@ export type RunText = { kind: "layer" | "drawn"; mixed: boolean; on: boolean; ca
 const ways = [
   { way: "after", name: "Exact text on top", help: "Laid on the finished photo. You can hide it later." },
   { way: "ai", name: "Drawn by the AI", help: "Painted into the photo. It cannot be removed later." },
-  { way: "none", name: "No text", help: "You can still add it once the listing is made." },
 ] as const;
 const contents = [["initials", "Initials"], ["name", "A first name"], ["words", "My own words"]] as const;
 /** "My own words" was chosen and nothing is typed yet. */
-export const wordless = (choice: TextChoice) => choice.show !== "no" && choice.says === "words" && !choice.words?.trim();
+export const wordless = (choice: TextChoice) => choice.show === "yes" && choice.says === "words" && !choice.words?.trim();
 
-/** With or without a text on the photos, how it is made, and what it says. */
+/** No text until the box is ticked; then how it is made, and what it says. */
 export function TextPick({ set, choice, onChange }: { set: SetText; choice: TextChoice; onChange: (choice: TextChoice) => void }) {
   const { t, colors } = usePrefs();
   if (!set.photos) return null;
-  const way = choice.show === "no" ? "none" : choice.by ?? set.by, says = choice.says ?? (set.initials ? "initials" : null);
+  const on = choice.show === "yes", way = choice.by ?? set.by, says = choice.says ?? (set.initials ? "initials" : null);
   return (
     <>
       <Head>{t("Text on the photos")}</Head>
-      <Row>{ways.map((item) => <Choice key={item.way} label={t(item.name)} on={way === item.way} onPress={() => onChange(item.way === "none" ? { ...choice, show: "no" } : { ...choice, show: "yes", by: item.way })} />)}</Row>
-      <Body muted>{t(ways.find((item) => item.way === way)!.help)}</Body>
-      {way !== "none" && <>
+      <Tap role="checkbox" state={{ checked: on }} label={t("Add a text to the photos")} onPress={() => onChange({ ...choice, show: on ? "no" : "yes" })} style={{ flexDirection: "row", alignItems: "center", gap: 14, minHeight: 60, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: on ? colors.blue : colors.rule }}>
+        <View style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: on ? colors.blue : colors.muted, backgroundColor: on ? colors.blue : "transparent" }}>{on && <Icon name="check" size={16} color={colors.onBlue} />}</View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: colors.ink, fontFamily: font.bold, fontSize: 16, lineHeight: 22 }}>{t("Add a text to the photos")}</Text>
+          {!on && <Body muted>{t("You can still add it once the listing is made.")}</Body>}
+        </View>
+      </Tap>
+      {on && <>
+        <Row>{ways.map((item) => <Choice key={item.way} label={t(item.name)} on={way === item.way} onPress={() => onChange({ ...choice, by: item.way })} />)}</Row>
+        <Body muted>{t(ways.find((item) => item.way === way)!.help)}</Body>
         <Row>
           {!set.initials && <Choice label={t("The words of the photo set")} on={says === null} onPress={() => onChange({ ...choice, says: undefined })} />}
           {contents.map(([value, name]) => <Choice key={value} label={t(name)} on={says === value} onPress={() => onChange({ ...choice, says: value })} />)}
