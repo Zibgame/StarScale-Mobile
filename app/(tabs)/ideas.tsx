@@ -96,7 +96,7 @@ export default function Ideas() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12 }}>
         <View style={{ flex: 1, flexDirection: "row", borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.card }}>
-          <TextInput value={words} onChangeText={setWords} onSubmitEditing={() => void search()} selectTextOnFocus returnKeyType="search" maxLength={100} autoCorrect={false} autoCapitalize="none" accessibilityLabel={t("What would a buyer type?")} placeholder={t("What would a buyer type?")} placeholderTextColor={colors.muted} style={{ flex: 1, minWidth: 0, minHeight: 52, paddingHorizontal: 14, color: colors.ink, fontFamily: font.regular, fontSize: 17 }} />
+          <TextInput value={words} onChangeText={setWords} onSubmitEditing={() => void search()} selectTextOnFocus returnKeyType="search" maxLength={100} autoCorrect={false} autoCapitalize="none" accessibilityLabel={t("What would a buyer type?")} placeholder={t("Search for a product")} placeholderTextColor={colors.muted} style={{ flex: 1, minWidth: 0, minHeight: 52, paddingHorizontal: 14, color: colors.ink, fontFamily: font.regular, fontSize: 17 }} />
           <Pressable accessibilityRole="button" accessibilityLabel={t("Search")} accessibilityState={{ busy }} disabled={busy || words.trim().length < 2} onPress={() => void search()} style={{ width: 52, alignItems: "center", justifyContent: "center", backgroundColor: colors.blue, opacity: words.trim().length < 2 ? 0.5 : 1 }}>
             {busy ? <ActivityIndicator color={colors.onBlue} /> : <Icon name="next" color={colors.onBlue} size={22} />}
           </Pressable>

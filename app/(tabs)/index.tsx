@@ -57,7 +57,7 @@ function Home({ shop }: { shop: Shop }) {
   const refresh = async () => { await Promise.all([at.refresh(), tracking.refresh(), orders.refresh(), month.refresh(), billing.refresh()]); setTurn((value) => value + 1); };
   const card: Record<string, () => ReactNode> = {
     waiting: () => <Waiting shop={shop.id} active={focused} />,
-    sales: () => <View><Stage money={at} active={focused && !away} beat={beat} restart={turn} onOpen={seesMoney ? () => router.navigate(pathOf("insights")) : undefined} /><Cheer text={cheer} /></View>,
+    sales: () => <View><Stage money={at} active={focused && !away} beat={beat} restart={turn} onOpen={seesMoney ? () => router.navigate({ pathname: "/insights", params: { metric: at.metric, range: at.range, at: String(Date.now()) } }) : undefined} /><Cheer text={cheer} /></View>,
     figures: () => <Figures money={at} extra={[
       { key: "ship", label: t("To ship"), value: data?.to_ship, onPress: () => router.navigate(pathOf("orders")) },
       ...(open.includes("sheets") ? [{ key: "tracking", label: t("Tracking ready"), value: tracking.data?.tracking_ready, tone: tracking.data?.tracking_ready ? colors.ok : undefined, onPress: () => router.navigate(pathOf("sheets")) }] : []),

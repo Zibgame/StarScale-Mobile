@@ -15,7 +15,7 @@ function insights(range: string) {
   return { shop: shops[0]!.id, connected: true, range, currency: "EUR", updating: false, toShip: { count: 9, late: 1 }, totals: { orders, items: Math.round(orders * 1.2), revenue, net, fees: -revenue * 0.11, ads: -revenue * 0.07, taxes: -revenue * 0.09, refunds: -revenue * 0.01, cogs: revenue * 0.31, other: 0, average: revenue / orders },
     changes: { orders: orders / sum(before, "orders") - 1, revenue: revenue / sum(before, "revenue") - 1, net: -0.032 }, series, before: range === "all" ? null : before,
     products: names.map((title, index) => ({ listing: index + 1, title, units: 64 - index * 11, revenue: 1800 - index * 290 })), places: [["US", 120, "États-Unis"], ["FR", 61, "France"], ["GB", 38, "Royaume-Uni"], ["DE", 22, "Allemagne"], ["CA", 9, "Canada"]].map(([country, orders, name]) => ({ country, name, orders, revenue: Number(orders) * 29 })), missing: 0,
-    month: { day: 23, days: 31, revenue: 6240, forecast: { revenue: { mid: 8420, low: 7900, high: 8950 }, profit: { mid: 2510, low: 2200, high: 2800 } } }, expenses: [{ id: "b0000000-0000-4000-8000-000000000001", name: "Packaging", category: "supplies", amount: 48, every: "month", starts: "2026-03-01", ends: null }] };
+    month: { day: 23, days: 31, revenue: 6240, forecast: { revenue: { mid: 8420, low: 7900, high: 8950 }, profit: { mid: 2510, low: 2200, high: 2800 } }, net: { done: 1710, mid: 2390 } }, expenses: [{ id: "b0000000-0000-4000-8000-000000000001", name: "Packaging", category: "supplies", amount: 48, every: "month", starts: "2026-03-01", ends: null }] };
 }
 const run = (id: string, name: string, state: string, hours: number, drafts = 0) => ({ id, name, state, created: new Date(Date.now() - hours * 3_600_000).toISOString(), image: null, drafts });
 const flow = { id: "f0000000-0000-4000-8000-000000000001", name: "Une idée, une annonce", favourite: true, start: "watch", credits: 14, issue: null, watch: { every: 1, hour: 8, zone: "Europe/Paris", cap: 60 }, next: new Date(Date.now() + 9 * 3_600_000).toISOString(), note: null, last: { id: "r1", state: "done", at: new Date(Date.now() - 8_000_000).toISOString() }, publishes: false, revision: 3, blocks: ["watch", "score", "design", "ask", "make"] };
@@ -41,7 +41,7 @@ export async function demo(path: string, { method, body }: { method?: string; bo
       sales += 1;
       const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
       const list = Array.from({ length: sales }, (_, index) => ({ at: new Date(midnight.getTime() + (Date.now() - midnight.getTime()) * Math.min(1, wave(index + 3) * 0.7 + (index / sales) * 0.3)).toISOString(), total: (19 + wave(index) * 44).toFixed(2), currency: "EUR", items: 1 }));
-      return { shop: shops[0]!.id, connected: true, orders: sales, items: sales + 3, revenue: { EUR: list.reduce((sum, sale) => sum + Number(sale.total), 0).toFixed(2) }, to_ship: 9, sales: list };
+      return { shop: shops[0]!.id, connected: true, orders: sales, items: sales + 3, revenue: { EUR: list.reduce((sum, sale) => sum + Number(sale.total), 0).toFixed(2) }, to_ship: 9, sales: list, profit: { net: list.reduce((sum, sale) => sum + Number(sale.total) * 0.38, -6.4), steps: [{ at: midnight.toISOString(), net: -6.4 }, ...list.map((sale) => ({ at: sale.at, net: Number(sale.total) * 0.38 }))], missing: 0, paid: sales } };
     }
     case "tracking": return { tracking_ready: 4 };
     case "insights": return insights(query.get("range") ?? "30d");

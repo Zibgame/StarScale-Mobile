@@ -362,7 +362,7 @@ const fr: Record<string, string> = {
  "Stop here": "Arrêter là",
  "You can close the app. You will be told.": "Vous pouvez fermer l’app, vous serez prévenu.",
  "Try again from starscale.app.": "Relancez depuis starscale.app.",
- "Published": "Publié",
+ "Published": "En ligne",
  "Publish": "Publier",
  "Publish · ${amount}": "Publier · {amount} $",
  "Put this listing on sale?": "Mettre cette annonce en vente ?",

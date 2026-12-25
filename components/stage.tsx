@@ -15,26 +15,28 @@ import { useData } from "@/lib/useData";
 export const ranges = ["today", "7d", "30d", "90d", "120d", "all"] as const;
 export type Range = (typeof ranges)[number];
 export type Metric = "revenue" | "orders" | "net" | "average";
-export type Today = { shop: string; connected: boolean; orders?: number; items?: number; revenue?: Record<string, string>; to_ship?: number | null; sales?: { at: string; total: string; currency: string | null; items: number }[] };
+export type Today = { shop: string; connected: boolean; orders?: number; items?: number; revenue?: Record<string, string>; to_ship?: number | null; sales?: { at: string; total: string; currency: string | null; items: number }[];
+  /** Null while it is counted. `steps`: what moved it, in order; `missing`: products sold without a cost; `paid`: sales Etsy has already paid in. */ profit?: { net: number; steps: { at: string; net: number }[]; missing: number; paid: number } | null };
 type Three = { orders: number; revenue: number; net: number | null };
 export type Insights = {
   shop: string; connected: boolean; range: Range; currency: string; updating: boolean; toShip: { count: number; late: number };
   totals: { orders: number; items: number; revenue: number; net: number; fees: number; ads: number; taxes: number; refunds: number; cogs: number; other: number; average: number };
   changes: { orders: number | null; revenue: number | null; net: number | null } | null; series: ({ at: string } & Three)[]; before: Three[] | null;
   products: { listing: number; title: string; units: number; revenue: number }[]; places: { country: string; name?: string; orders: number; revenue: number }[]; missing: number;
-  month: { day: number; days: number; revenue: number; forecast?: { revenue: { mid: number; low: number; high: number } | null; profit: { mid: number; low: number; high: number } | null } } | null;
+  month: { day: number; days: number; revenue: number; forecast?: { revenue: { mid: number; low: number; high: number } | null; profit: { mid: number; low: number; high: number } | null }; net?: { done: number; mid: number } | null } | null;
   expenses: { id: string; name: string; category: string; amount: number; every: "month" | "once"; starts: string; ends: string | null }[];
 };
 export const todayPath = (shop: string) => `/api/mobile/v1/today?shop=${shop}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`;
 
 /** Everything the figures need, for one shop. Until something was chosen, a day without a sale yet shows the week instead of an empty curve. */
-export function useMoney(shop: Shop, active: boolean, start: Range = "today") {
-  const [asked, setRange] = useState<Range | null>(null), [metric, setMetric] = useState<Metric>("revenue");
+export function useMoney(shop: Shop, active: boolean, start: Range = "today", first: Metric = "revenue") {
+  const [asked, setRange] = useState<Range | null>(null), [metric, setMetric] = useState<Metric>(first);
   const today = useData<Today>(todayPath(shop.id), active ? 60_000 : 0);
-  const { locale } = usePrefs();
-  const range = asked ?? (start === "today" && today.data?.connected && !today.data.orders ? "7d" : start);
+  const { locale, open } = usePrefs(), all = open.includes("insights");
+  // Without Insights only the day can be read.
+  const range = !all ? "today" : asked ?? (start === "today" && today.data?.connected && !today.data.orders ? "7d" : start);
   const period = useData<Insights>(range === "today" ? null : `/api/mobile/v1/insights?shop=${shop.id}&range=${range}&lang=${locale}`, active ? 180_000 : 0);
-  return { shop, range, setRange, metric: range === "today" && metric === "net" ? ("revenue" as const) : metric, setMetric, today, period, refresh: () => Promise.all([today.refresh(), period.refresh()]) };
+  return { shop, range, setRange, metric: !all && metric === "net" ? ("revenue" as const) : metric, setMetric, /** Profit and longer periods can be read. */ all, today, period, refresh: () => Promise.all([today.refresh(), period.refresh()]) };
 }
 export type Money = ReturnType<typeof useMoney>;
 
@@ -62,8 +64,11 @@ export function Delta({ value, dark }: { value: number | null | undefined; dark?
   const { colors, locale, t } = usePrefs();
   if (value === null || value === undefined || !Number.isFinite(value)) return null;
   const tone = value === 0 ? colors.muted : value > 0 ? (dark ? "#5BE7A9" : colors.ok) : dark ? "#FF9B92" : colors.danger;
-  return <Text accessibilityLabel={`${percent(locale, value)} ${t("compared with the period before")}`} style={{ color: tone, fontFamily: font.bold, fontSize: 14, fontVariant: ["tabular-nums"] }}>{value > 0 ? "▲ " : value < 0 ? "▼ " : ""}{percent(locale, value)}</Text>;
+  return <Text accessibilityLabel={`${percent(locale, value)} ${t("compared with the period before")}`} style={{ color: tone, fontFamily: font.bold, fontSize: 14, fontVariant: ["tabular-nums"] }}>{value > 0 ? "▲ " : value < 0 ? "▼ " : ""}{percent(locale, value).replace(/^[+\-−]/, "")}</Text>;
 }
+
+/** One moment of the curve: the chosen figure, and always the sales and the profit of that same moment. */
+type Moment = Point & { revenue: number; net: number | null };
 
 /** What the chosen range and figure come to: one total, its points, its change. */
 function useReading({ shop, range, metric, today, period }: Money) {
@@ -75,12 +80,13 @@ function useReading({ shop, range, metric, today, period }: Money) {
       const found = Object.keys(data.revenue ?? {}), currency = found.includes(shop.currency) ? shop.currency : found[0] ?? shop.currency, sales = (data.sales ?? []).filter((sale) => (sale.currency ?? currency) === currency);
       const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
       const now = Math.max(1, Math.min(24, (Date.now() - midnight.getTime()) / 3_600_000)), steps = Math.max(1, Math.ceil(now)), revenue = Number(data.revenue?.[currency] ?? 0), orders = data.orders ?? 0;
-      // The day builds up hour after hour, up to now.
+      // The day builds up hour after hour, up to now. The profit too, as Insights counts it; without it, no figure is made up.
+      const profit = data.profit ?? null, earned = (hour: number) => (profit ? profit.steps.reduce((all, step) => (new Date(step.at).getTime() < midnight.getTime() + hour * 3_600_000 ? all + step.net : all), 0) : null);
       const until = (hour: number) => sales.filter((sale) => new Date(sale.at).getTime() < midnight.getTime() + hour * 3_600_000);
       const sum = (list: typeof sales) => list.reduce((all, sale) => all + Number(sale.total), 0), value = (list: typeof sales) => (metric === "orders" ? list.length : metric === "average" ? (list.length ? sum(list) / list.length : 0) : sum(list));
       const hour = (at: number) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(new Date(midnight.getTime() + at * 3_600_000));
-      const points: Point[] = Array.from({ length: steps + 1 }, (_, index) => ({ label: index === steps ? t("Now") : hour(index), value: value(index === steps ? sales : until(index)) }));
-      return { currency, inMoney, total: metric === "orders" ? orders : metric === "average" ? (orders ? revenue / orders : 0) : revenue, change: undefined, points, before: null, end: now / 24, marks: [hour(0), hour(6), hour(12), hour(18), hour(24)], peak: false, figures: { revenue, orders, net: null as number | null, average: orders ? revenue / orders : 0 }, sparks: null, changes: null };
+      const points: Moment[] = metric === "net" && !profit ? [] : Array.from({ length: steps + 1 }, (_, index) => { const list = index === steps ? sales : until(index), net = index === steps ? profit?.net ?? null : earned(index); return { label: index === steps ? t("Now") : hour(index), value: metric === "net" ? net ?? 0 : value(list), revenue: sum(list), net }; });
+      return { currency, inMoney, total: metric === "net" ? profit?.net ?? null : metric === "orders" ? orders : metric === "average" ? (orders ? revenue / orders : 0) : revenue, change: undefined, points, before: null, end: now / 24, marks: [hour(0), hour(6), hour(12), hour(18), hour(24)], peak: false, missing: profit?.missing ?? 0, figures: { revenue, orders, net: profit?.net ?? null, average: orders ? revenue / orders : 0 }, sparks: null, changes: null };
     }
     const data = period.data; if (!data?.series) return null;
     const of = (one: Three) => (metric === "average" ? (one.orders ? one.revenue / one.orders : 0) : one[metric] ?? 0);
@@ -91,7 +97,7 @@ function useReading({ shop, range, metric, today, period }: Money) {
     if (range === "all") { const first = series.findIndex((one) => one.orders > 0); if (first > 0) series = series.slice(first); }
     const weekly = data.series.length > 130, picks = series.length < 5 ? series.map((_, index) => index) : [0, 1, 2, 3].map((part) => Math.round((part / 3) * (series.length - 1)));
     return {
-      currency: data.currency, inMoney, total: data.totals[metric], change: metric === "average" ? undefined : data.changes?.[metric], points: series.map((one) => ({ label: weekly ? t("Week of {date}", { date: short(one.at, true) }) : long(one.at), value: of(one) })), before: data.before && data.before.length === data.series.length ? group(data.before).map(of) : null,
+      currency: data.currency, inMoney, total: data.totals[metric] as number | null, missing: data.missing, change: metric === "average" ? undefined : data.changes?.[metric], points: series.map((one) => ({ label: weekly ? t("Week of {date}", { date: short(one.at, true) }) : long(one.at), value: of(one), revenue: one.revenue, net: one.net }) as Moment), before: data.before && data.before.length === data.series.length ? group(data.before).map(of) : null,
       end: 1, marks: picks.map((index) => short(series[index]!.at)), peak: true, figures: { revenue: data.totals.revenue, orders: data.totals.orders, net: data.totals.net, average: data.totals.average },
       sparks: { revenue: series.map((one) => one.revenue), orders: series.map((one) => one.orders), net: series.map((one) => one.net ?? 0), average: series.map((one) => (one.orders ? one.revenue / one.orders : 0)) }, changes: data.changes,
     };
@@ -99,6 +105,8 @@ function useReading({ shop, range, metric, today, period }: Money) {
 }
 
 export const NIGHT = "#060A1C";
+/** The light of each curve: that of its tile, so that a figure keeps its colour wherever it is opened. Sales take the colour chosen in the settings. */
+const LIGHTS = { orders: { tone: "#C27A00", lit: "#FFD36B" }, net: { tone: "#0C9A63", lit: "#7BF0BD" }, average: { tone: "#5C6680", lit: "#DDE4F3" } };
 export function Stage({ money: at, active, beat = 0, restart = 0, all, onOpen }: { money: Money; active: boolean; /** Goes up when a sale arrives. */ beat?: number; /** Goes up when the page is refreshed. */ restart?: number; /** Every period is offered. */ all?: boolean; onOpen?: () => void }) {
   const { t, locale, settings, buzz, motion } = usePrefs();
   const { width } = useWindowDimensions();
@@ -109,31 +117,37 @@ export function Stage({ money: at, active, beat = 0, restart = 0, all, onOpen }:
   const [index, setIndex] = useState<number | null>(null), [seen, setSeen] = useState(false);
   const covered = settings.hideAmounts && !seen, point = index === null ? null : reading?.points[index] ?? null;
   const run = useRun(reading?.total ?? 0, restart);
-  const write = (value: number, exact = false) => !reading ? "—" : !reading.inMoney ? count(locale, Math.round(value)) : covered ? "• • •" : (exact ? money : bigMoney)(locale, value, reading.currency);
+  const write = (value: number | null, exact = false, inMoney = reading?.inMoney) => !reading || value === null ? "—" : !inMoney ? count(locale, Math.round(value)) : covered ? "• • •" : (exact ? money : bigMoney)(locale, value, reading.currency);
   const names: Record<Metric, string> = { revenue: t("Sales"), orders: t("Orders"), net: t("Net profit"), average: t("Average order") };
   const words: Record<Range, string> = { today: t("Today"), "7d": t("7 days"), "30d": t("30 days"), "90d": t("90 days"), "120d": t("120 days"), all: t("Everything") };
-  const error = at.range === "today" ? at.today.error : at.period.error, offered = all ? ranges : ranges.slice(0, 4);
+  const days: Record<Metric, string> = { revenue: t("Sales today"), orders: t("Orders today"), net: t("Net profit today"), average: t("Average order") };
+  // Beside the figure under the finger: the sales, the profit, or both.
+  const beside = (one: Moment) => [at.metric === "revenue" ? null : `${t("Sales")} ${write(one.revenue, true, true)}`, at.metric === "net" || !at.all ? null : `${t("Net profit")} ${write(one.net, true, true)}`].filter(Boolean).join(" · ");
+  const today = at.today.data, sold = reading?.figures.orders ?? 0, paid = today?.profit?.paid ?? 0;
+  const dayLine = !sold && at.metric !== "net" ? t("No order today") : at.metric !== "net" ? `${t("{count} orders", { count: sold })} · ${t("{count} items", { count: today?.items ?? 0 })}` : !today?.profit ? t("Today’s profit is still being counted.") : paid < sold ? t("{count} of {total} sales counted so far", { count: paid, total: sold }) : t("from {amount} of sales", { amount: write(reading?.figures.revenue ?? 0, false, true) });
+  const error = at.range === "today" ? at.today.error : at.period.error, offered = !at.all ? [] : all ? ranges : ranges.slice(0, 4);
   const best = reading?.points.reduce((most, one) => Math.max(most, one.value), 0) ?? 0;
-  const glow = settings.accent === "sky" ? { tone: "#2E7BFF", lit: "#A9D8FF" } : settings.accent === "night" ? { tone: "#1B36D6", lit: "#6F8DFF" } : settings.accent === "ink" ? { tone: "#6B7285", lit: "#F3F1EB" } : { tone: "#2047FD", lit: "#71B9FF" };
+  const glow = at.metric !== "revenue" ? LIGHTS[at.metric] : settings.accent === "sky" ? { tone: "#2E7BFF", lit: "#A9D8FF" } : settings.accent === "night" ? { tone: "#1B36D6", lit: "#6F8DFF" } : settings.accent === "ink" ? { tone: "#6B7285", lit: "#F3F1EB" } : { tone: "#2047FD", lit: "#71B9FF" };
   return (
     <View style={{ marginHorizontal: -20, backgroundColor: NIGHT, overflow: "hidden" }}>
-      <Svg style={{ position: "absolute" }} width={width} height={470}><Defs><LinearGradient id="sky" x1="1" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={glow.tone} stopOpacity={0.62} /><Stop offset="0.5" stopColor={glow.tone} stopOpacity={0.12} /><Stop offset="1" stopColor={NIGHT} stopOpacity={0} /></LinearGradient></Defs><Rect width={width} height={470} fill="url(#sky)" /></Svg>
+      <Svg style={{ position: "absolute" }} width={width} height="100%"><Defs><LinearGradient id="sky" x1="1" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={glow.tone} stopOpacity={0.62} /><Stop offset="0.5" stopColor={glow.tone} stopOpacity={0.12} /><Stop offset="1" stopColor={NIGHT} stopOpacity={0} /></LinearGradient></Defs><Rect width={width} height="100%" fill="url(#sky)" /></Svg>
       <Tap sink={0.99} disabled={!settings.hideAmounts && !onOpen} onPress={() => { if (settings.hideAmounts) { buzz("tick"); setSeen(!seen); } else onOpen?.(); }} style={{ paddingHorizontal: 20, paddingTop: 22 }} label={`${names[at.metric]}, ${words[at.range]}: ${reading ? write(reading.total, true) : t("Loading…")}`}>
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-          <Text numberOfLines={1} style={{ flex: 1, color: "#FFFFFF", fontFamily: font.serif, fontSize: 27, lineHeight: 33 }}>{point ? point.label : at.range === "today" ? (at.metric === "revenue" ? t("Sales today") : names[at.metric]) : `${names[at.metric]}, ${words[at.range]}`}</Text>
+          <Text numberOfLines={1} style={{ flex: 1, color: "#FFFFFF", fontFamily: font.serif, fontSize: 27, lineHeight: 33 }}>{point ? point.label : at.range === "today" ? days[at.metric] : `${names[at.metric]}, ${words[at.range].charAt(0).toLocaleLowerCase(locale)}${words[at.range].slice(1)}`}</Text>
           {onOpen && !point ? <Icon name="next" color="rgba(255,255,255,.7)" size={20} /> : null}
         </View>
-        <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: "#FFFFFF", fontFamily: font.bold, fontSize: 66, letterSpacing: -3, lineHeight: 78, fontVariant: ["tabular-nums"] }}>{write(point ? point.value : run, Boolean(point))}</Text>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: "#FFFFFF", fontFamily: font.bold, fontSize: 66, letterSpacing: -3, lineHeight: 78, fontVariant: ["tabular-nums"] }}>{write(point ? point.value : reading?.total === null ? null : run, Boolean(point))}</Text>
         <View style={{ minHeight: 22, flexDirection: "row", alignItems: "center", gap: 10 }}>
           {!point && <Delta dark value={reading?.change} />}
           <Text numberOfLines={1} style={{ flexShrink: 1, color: "rgba(255,255,255,.76)", fontFamily: font.medium, fontSize: 15 }}>
-            {error && !fresh ? (error.status === 0 ? t("No connection.") : error.message) : !fresh ? t("Loading…") : point ? (at.range === "today" ? t("since midnight") : "") : at.range === "today" ? (reading?.figures.orders ? `${t("{count} orders", { count: reading.figures.orders })} · ${t("{count} items", { count: at.today.data?.items ?? 0 })}` : t("No order today")) : reading?.change === undefined || reading.change === null ? "" : t("compared with the period before")}
+            {error && !fresh ? (error.status === 0 ? t("No connection.") : error.message) : !fresh ? t("Loading…") : point ? beside(point) : at.range === "today" ? dayLine : reading?.change === undefined || reading.change === null ? "" : t("compared with the period before")}
           </Text>
         </View>
+        {at.metric === "net" && (reading?.missing ?? 0) > 0 && <Text style={{ color: LIGHTS.orders.lit, fontFamily: font.medium, fontSize: 14, lineHeight: 19, paddingTop: 6 }}>{t("{count} products have no cost yet: the profit shown is too high. Add the costs on starscale.app.", { count: reading!.missing })}</Text>}
       </Tap>
       <Chart points={reading?.points ?? []} before={reading?.before} end={reading?.end ?? 1} width={width} height={212} tone={glow.tone} lit={glow.lit} active={active} marks={reading?.marks ?? [" "]} beat={beat}
         peak={reading?.peak && best > 0 && !covered ? (reading.inMoney ? bigMoney(locale, best, reading.currency) : count(locale, best)) : undefined} onPoint={setIndex} name={`${names[at.metric]}, ${words[at.range]}`} />
-      <View style={{ flexDirection: "row", paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12 }}>
+      <View style={{ flexDirection: "row", paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12, minHeight: 12 }}>
         {offered.map((one) => (
           <Tap key={one} role="tab" state={{ selected: at.range === one }} onPress={() => { buzz("tick"); at.setRange(one); }} style={{ flex: 1, minHeight: 46, alignItems: "center", justifyContent: "center" }}>
             {at.range === one && <Animated.View entering={motion === "off" ? undefined : FadeIn.duration(180)} style={{ position: "absolute", left: 3, right: 3, top: 3, bottom: 3, backgroundColor: "#F3F1EB" }} />}
@@ -150,7 +164,7 @@ export function Figures({ money: at, extra = [] }: { money: Money; /** Figures t
   const { t, colors, locale, gap, settings, buzz } = usePrefs();
   const { width } = useWindowDimensions();
   const reading = useReading(at), wide = Math.floor((width - 42) / 2);
-  const cells = ([["revenue", t("Sales"), colors.blue], ["orders", t("Orders"), colors.warn], ["net", t("Net profit"), colors.ok], ["average", t("Average order"), colors.muted]] as const).filter(([key]) => key !== "net" || at.range !== "today");
+  const cells = ([["revenue", t("Sales"), colors.blue], ["orders", t("Orders"), colors.warn], ["net", t("Net profit"), colors.ok], ["average", t("Average order"), colors.muted]] as const).filter(([key]) => key !== "net" || at.all);
   const box = (index: number) => ({ width: index % 2 ? width - 42 - wide : wide, padding: gap(16), minHeight: gap(104), borderColor: colors.rule, borderBottomWidth: 1, borderLeftWidth: index % 2 ? 1 : 0 });
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", borderWidth: 1, borderBottomWidth: 0, borderColor: colors.rule, backgroundColor: colors.card }}>
@@ -173,20 +187,20 @@ export function Figures({ money: at, extra = [] }: { money: Money; /** Figures t
   );
 }
 
-/** Where the month should end, from the days already sold. */
-export function MonthCard({ data, currency }: { data: NonNullable<Insights["month"]>; currency: string }) {
+/** Where the month should end, from the days already sold: its sales, or its profit when that is the curve above. */
+export function MonthCard({ data, currency, profit }: { data: NonNullable<Insights["month"]>; currency: string; profit?: boolean }) {
   const { t, colors, locale, gap, settings, motion } = usePrefs();
-  const goal = data.forecast?.revenue?.mid ?? null, part = goal ? Math.min(1, data.revenue / goal) : data.day / data.days, grow = useSharedValue(0), run = useRun(goal ?? data.revenue);
+  const net = profit ? data.net ?? null : null, done = net ? net.done : data.revenue, goal = net ? net.mid : data.forecast?.revenue?.mid ?? null, part = goal && goal > 0 ? Math.min(1, Math.max(0, done / goal)) : net ? 0 : data.day / data.days, grow = useSharedValue(0), run = useRun(goal ?? done);
   useEffect(() => { grow.value = withTiming(part, { duration: motion === "off" ? 0 : 900 }); }, [part, motion, grow]);
   const bar = useAnimatedStyle(() => ({ width: `${grow.value * 100}%` as const }));
   const write = (value: number) => (settings.hideAmounts ? "• • •" : bigMoney(locale, value, currency));
   return (
     <View style={{ backgroundColor: colors.card, borderWidth: 1, borderColor: colors.rule, padding: gap(18), gap: gap(10) }}>
-      <Text style={{ color: colors.muted, fontFamily: font.medium, fontSize: 14 }}>{goal ? t("This month should end near") : t("This month")}</Text>
+      <Text style={{ color: colors.muted, fontFamily: font.medium, fontSize: 14 }}>{net ? t("This month’s net profit should end near") : goal ? t("This month should end near") : t("This month")}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.ink, fontFamily: font.bold, fontSize: 38, lineHeight: 46, letterSpacing: -1.5, fontVariant: ["tabular-nums"] }}>{write(run)}</Text>
-      <View style={{ height: 10, backgroundColor: colors.rule }}><Animated.View style={[{ height: 10, backgroundColor: colors.blue }, bar]} /><View style={{ position: "absolute", left: `${(data.day / data.days) * 100}%`, top: -4, width: 2, height: 18, backgroundColor: colors.ink }} /></View>
+      <View style={{ height: 10, backgroundColor: colors.rule }}><Animated.View style={[{ height: 10, backgroundColor: net ? colors.ok : colors.blue }, bar]} /><View style={{ position: "absolute", left: `${(data.day / data.days) * 100}%`, top: -4, width: 2, height: 18, backgroundColor: colors.ink }} /></View>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-        <Text style={{ flexShrink: 1, color: colors.ink, fontFamily: font.medium, fontSize: 15 }}>{t("{amount} so far", { amount: write(data.revenue) })}</Text>
+        <Text style={{ flexShrink: 1, color: colors.ink, fontFamily: font.medium, fontSize: 15 }}>{t("{amount} so far", { amount: write(done) })}</Text>
         <Text style={{ color: colors.muted, fontFamily: font.medium, fontSize: 15 }}>{t("Day {now} of {total}", { now: data.day, total: data.days })}</Text>
       </View>
     </View>

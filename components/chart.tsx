@@ -38,7 +38,7 @@ void main() {
   float under = 1.0 - smoothstep(-1.0 * u_dpr, 3.0 * u_dpr, d);
   float vein = exp(-max(-db, 0.0) / (52.0 * u_dpr)) * bands;
   float a = under * (0.2 + 0.72 * vein) * (1.0 - 0.62 * depth);
-  vec3 fill = mix(u_tone, vec3(0.03, 0.05, 0.2), smoothstep(0.0, 0.6, depth));
+  vec3 fill = mix(u_tone, u_tone * 0.2, smoothstep(0.0, 0.6, depth));
   fill = mix(fill, u_lit, vein * 0.28);
   a = clamp(a * (1.0 + (hash(floor(gl_FragCoord.xy)) - 0.5) * 0.24), 0.0, 1.0);
   vec4 color = vec4(fill * a, a);
@@ -79,14 +79,20 @@ export function Chart({ points, before, end = 1, height, width, tone, lit, activ
   const pixels = useRef(new Uint8Array(SAMPLES * 2 * 4)), from = useRef<number[]>(Array.from({ length: SAMPLES }, () => LOW)), to = useRef(samples), began = useRef(0), texture = useRef<{ gl: GL; made: WebGLTexture | null } | null>(null), stale = useRef(true), flash = useRef(0);
   const long = motion === "off" ? 1 : motion === "calm" ? 500 : 900;
   const [settled, setSettled] = useState(false);
+  // The light changes with the curve: from that of the figure before to that of this one.
+  const shade = useRef({ from: [...rgb(tone), ...rgb(lit)], to: [...rgb(tone), ...rgb(lit)] });
   useEffect(() => {
     const part = Math.min(1, (Date.now() - began.current) / long), eased = 1 - (1 - part) ** 3;
-    if (to.current !== samples) from.current = from.current.map((value, index) => value + (to.current[index]! - value) * eased);
+    if (began.current) {
+      from.current = from.current.map((value, index) => value + (to.current[index]! - value) * eased);
+      shade.current.from = shade.current.from.map((value, index) => value + (shade.current.to[index]! - value) * eased);
+    }
+    shade.current.to = [...rgb(tone), ...rgb(lit)];
     to.current = samples; began.current = Date.now(); stale.current = true;
     setSettled(false);
     const timer = setTimeout(() => setSettled(true), long);
     return () => clearTimeout(timer);
-  }, [samples, long]);
+  }, [samples, long, tone, lit]);
   useEffect(() => { if (beat) flash.current = Date.now(); }, [beat]);
   const feed = (gl: GL, at: (name: string) => WebGLUniformLocation | null, now: number) => {
     if (texture.current?.gl !== gl) {
@@ -105,7 +111,8 @@ export function Chart({ points, before, end = 1, height, width, tone, lit, activ
     }
     const part = Math.min(1, (now - began.current) / long), glow = Math.max(0, 1 - (now - flash.current) / 1600);
     gl.uniform1f(at("u_mix"), 1 - (1 - part) ** 3); gl.uniform1f(at("u_end"), end); gl.uniform1f(at("u_flash"), glow * glow);
-    gl.uniform3f(at("u_tone"), ...rgb(tone)); gl.uniform3f(at("u_lit"), ...rgb(lit));
+    const [a, b, c, d, e, f] = shade.current.from.map((value, index) => value + (shade.current.to[index]! - value) * (1 - (1 - part) ** 3)) as [number, number, number, number, number, number];
+    gl.uniform3f(at("u_tone"), a, b, c); gl.uniform3f(at("u_lit"), d, e, f);
     return part < 1 || glow > 0;
   };
 

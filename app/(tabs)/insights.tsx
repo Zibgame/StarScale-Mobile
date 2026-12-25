@@ -1,7 +1,7 @@
-import { useIsFocused } from "expo-router";
-import { useState } from "react";
+import { useIsFocused, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { Figures, MonthCard, Ranking, Stage, useMoney } from "@/components/stage";
+import { Figures, MonthCard, Ranking, ranges, Stage, useMoney, type Metric, type Range } from "@/components/stage";
 import { Body, Bones, Button, Choice, Confirm, Empty, Failure, Head, Line, Page, Problem, Row, Sheet, Title } from "@/components/ui";
 import { api, type ApiError } from "@/lib/api";
 import { roundMoney, count, money as exact } from "@/lib/i18n";
@@ -22,8 +22,11 @@ export default function InsightsPage() {
 
 function Money({ shop }: { shop: Shop }) {
   const { t, locale, settings, colors } = usePrefs();
-  const focused = useIsFocused(), at = useMoney(shop, focused, "30d"), data = at.range === "today" ? null : at.period.data;
+  // Opened from a curve: the same figure and the same period, not the sales again.
+  const from = useLocalSearchParams<{ metric?: string; range?: string; at?: string }>(), metric = (["revenue", "orders", "net", "average"] as const).find((one) => one === from.metric), range = ranges.find((one) => one === from.range);
+  const focused = useIsFocused(), at = useMoney(shop, focused, range ?? "30d", metric), { setMetric, setRange } = at, data = at.range === "today" ? null : at.period.data;
   const [away, setAway] = useState(false), [turn, setTurn] = useState(0), [adding, setAdding] = useState(false), [leaving, setLeaving] = useState<Expense | null>(null), [problem, setProblem] = useState<ApiError | null>(null);
+  useEffect(() => { if (!from.at) return; if (metric) setMetric(metric as Metric); if (range) setRange(range as Range); }, [from.at, metric, range, setMetric, setRange]);
   const currency = data?.currency ?? shop.currency, write = (value: number) => (settings.hideAmounts ? "• • •" : roundMoney(locale, value, currency));
   const totals = data?.totals;
   const flows = totals ? ([["Etsy fees", totals.fees], ["Ads", totals.ads], ["Taxes", totals.taxes], ["Refunds", totals.refunds], ["Product costs", -totals.cogs], ["Expenses", -totals.other]] as const).filter(([, value]) => Math.abs(value) >= 0.01) : [];
@@ -38,17 +41,17 @@ function Money({ shop }: { shop: Shop }) {
       <Figures money={at} />
       {data?.updating && <Body muted>{t("Etsy is still being read: the figures will grow.")}</Body>}
       {at.period.error && !data && at.range !== "today" && <Failure error={at.period.error} retry={() => void at.period.refresh()} />}
-      {data?.month && <MonthCard data={data.month} currency={currency} />}
+      {data?.month && <MonthCard data={data.month} currency={currency} profit={at.metric === "net"} />}
       {totals && flows.length > 0 && <>
         <Head>{t("Where the money goes")}</Head>
         <Ranking rows={flows.map(([name, value]) => ({ key: name, name: t(name), value: Math.abs(value), text: write(value), side: totals.revenue ? new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(Math.abs(value) / totals.revenue) : undefined }))} />
-        {(data?.missing ?? 0) > 0 && <Body style={{ color: colors.warn }}>{t("{count} products have no cost yet: the profit shown is too high. Add the costs on starscale.app.", { count: data!.missing })}</Body>}
+        {(data?.missing ?? 0) > 0 && at.metric !== "net" && <Body style={{ color: colors.warn }}>{t("{count} products have no cost yet: the profit shown is too high. Add the costs on starscale.app.", { count: data!.missing })}</Body>}
       </>}
       {data?.products && data.products.length > 0 && <><Head>{t("Best sellers")}</Head><Ranking rows={data.products.map((one) => ({ key: String(one.listing), name: one.title, value: one.units, text: `${count(locale, one.units)}×`, side: write(one.revenue) }))} /></>}
       {data?.places && data.places.length > 0 && <><Head>{t("Countries")}</Head><Ranking rows={data.places.map((one) => ({ key: one.country, name: one.name ?? one.country, value: one.orders, text: count(locale, one.orders), side: write(one.revenue) }))} /></>}
       {data?.expenses && <>
         <Head side={t("Add")} onSide={() => setAdding(true)}>{t("Expenses outside Etsy")}</Head>
-        {data.expenses.length ? <View>{data.expenses.map((one, index) => <Line key={one.id} first={!index} title={one.name} text={`${t(CATEGORIES[one.category as keyof typeof CATEGORIES] ?? "Other")} · ${one.ends ? t("Ended") : one.every === "month" ? t("Every month") : t("Once")}`} value={settings.hideAmounts ? "• • •" : exact(locale, one.amount, currency)} onPress={() => setLeaving(one)} right={<View />} />)}</View> : <Body muted>{t("Software, packaging, services: add them for a true profit.")}</Body>}
+        {data.expenses.length ? <View>{data.expenses.map((one, index) => <Line key={one.id} first={!index} title={one.name} text={`${t(CATEGORIES[one.category as keyof typeof CATEGORIES] ?? "Other")} · ${one.ends ? t("Ended") : one.every === "month" ? t("Every month") : t("Once")}`} value={settings.hideAmounts ? "• • •" : exact(locale, one.amount, currency)} onPress={() => setLeaving(one)} />)}</View> : <Body muted>{t("Software, packaging, services: add them for a true profit.")}</Body>}
         <Problem error={problem} />
       </>}
       <NewExpense visible={adding} shop={shop.id} currency={currency} onClose={() => setAdding(false)} onDone={() => { setAdding(false); void at.period.refresh(); }} />

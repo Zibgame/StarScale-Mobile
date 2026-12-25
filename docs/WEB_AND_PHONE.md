@@ -5,7 +5,7 @@ Kept up to date with each feature. "Phone" is this app, version 2 (23/12/2026). 
 | Area | On the site | Phone | Where on the phone |
 |---|---|---|---|
 | Today | Sales, orders, live | yes | Today |
-| Insights | Curve, ranges, compared periods | yes | Today, Insights |
+| Insights | Curve, ranges, compared periods, sales and profit of the day | yes | Today, Insights |
 | | Month forecast, best sellers, countries | yes | Insights |
 | | Fees, ads, taxes, refunds, costs | yes | Insights |
 | | Expenses outside Etsy: add, stop, delete | yes | Insights |
