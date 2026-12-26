@@ -19,7 +19,7 @@ class AlertSoundsModule : Module() {
     Name("StarScaleAlertSounds")
 
     // Notices.kt is in this app: the server may leave the drawing of notifications to it.
-    Function("noticeVersion") { 1 }
+    Function("noticeVersion") { 2 }
 
     // Moving pictures stop while the battery saver is on.
     Function("isPowerSaveMode") {

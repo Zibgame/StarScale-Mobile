@@ -33,7 +33,7 @@ export function NoticePreview({ design, data, open, dark, part, onPart }: { desi
     <Pressable accessibilityRole="button" accessibilityLabel={t(partNames[name])} accessibilityState={{ selected: part === name }} onPress={() => onPart(name)} hitSlop={4} style={{ borderWidth: 2, borderColor: part === name ? "#2047FD" : "transparent", borderRadius: round, padding: 2, ...(wide ? {} : { alignSelf: "flex-start" }), ...(wide ? { alignSelf: "stretch" } : {}) }}>{children}</Pressable>
   );
   const dashed = { borderWidth: 1, borderStyle: "dashed", borderColor: soft, alignItems: "center", justifyContent: "center" } as const;
-  const text = zone("body", 6, <Text numberOfLines={open ? undefined : 1} style={{ color: ink, fontFamily: font.regular, fontSize: 13.5, letterSpacing: -0.2, lineHeight: 19 }}>{lineOf(fields.body, parts) || t("No text")}</Text>, true);
+  const text = zone("body", 6, <Text numberOfLines={open ? undefined : 2} style={{ color: ink, fontFamily: font.regular, fontSize: 13.5, letterSpacing: -0.2, lineHeight: 19 }}>{lineOf(fields.body, parts) || t("No text")}</Text>, true);
   return (
     <View style={{ overflow: "hidden", paddingHorizontal: 12, paddingVertical: 26, backgroundColor: "#142CB3" }}>
       <Fluid style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
@@ -43,7 +43,7 @@ export function NoticePreview({ design, data, open, dark, part, onPart }: { desi
           <View style={{ flex: 1, minWidth: 0 }}>
             {open && <Text style={{ color: ink, fontFamily: font.bold, fontSize: 13, lineHeight: 18, paddingLeft: 4 }}>StarScale  <Text style={{ color: soft, fontFamily: font.regular }}>9:41</Text></Text>}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <View style={{ flexShrink: 1 }}>{zone("title", 6, <Text numberOfLines={open ? undefined : 1} style={{ color: ink, fontFamily: font.bold, fontSize: 14, letterSpacing: -0.35, lineHeight: 20 }}>{lineOf(fields.title, parts) || t("Title")}</Text>)}</View>
+              <View style={{ flexShrink: 1 }}>{zone("title", 6, <Text numberOfLines={open ? undefined : 1} style={{ color: ink, fontFamily: font.bold, fontSize: 13, letterSpacing: -0.35, lineHeight: 20 }}>{lineOf(fields.title, parts) || t("Title")}</Text>)}</View>
               {!open && <Text style={{ color: soft, fontFamily: font.regular, fontSize: 11.5 }}>9:41</Text>}
             </View>
             {!(open && places.talk && places.big) && text}

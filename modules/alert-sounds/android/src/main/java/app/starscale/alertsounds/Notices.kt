@@ -3,6 +3,7 @@ package app.starscale.alertsounds
 import android.app.Notification
 import android.app.Person
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
@@ -18,8 +19,10 @@ import android.util.Log
 import androidx.core.content.FileProvider
 import com.google.firebase.messaging.RemoteMessage
 import expo.modules.notifications.notifications.model.NotificationBehaviorRecord
+import expo.modules.notifications.notifications.model.RemoteNotificationContent
 import expo.modules.notifications.service.ExpoFirebaseMessagingService
 import expo.modules.notifications.service.NotificationsService
+import expo.modules.notifications.service.delegates.ExpoHandlingDelegate
 import expo.modules.notifications.service.delegates.ExpoPresentationDelegate
 import org.json.JSONObject
 import java.io.File
@@ -40,6 +43,15 @@ class NoticeMessagingService : ExpoFirebaseMessagingService() {
 /** Everything stays Expo's (taps, history, the open app) except how a designed notification is drawn. */
 class NoticeService : NotificationsService() {
   override fun getPresentationDelegate(context: Context) = NoticePresenter(context)
+
+  /** With the app open on the screen, Expo tells the app about such a message and shows nothing: it is shown here. */
+  override fun onReceiveNotification(context: Context, intent: Intent) {
+    val notification = intent.getParcelableExtra<expo.modules.notifications.notifications.model.Notification>(NOTIFICATION_KEY)
+    val content = notification?.notificationRequest?.content as? RemoteNotificationContent
+    if (notification == null || content == null || !content.isDataOnly || content.body?.has("notice") != true) return super.onReceiveNotification(context, intent)
+    if ((getHandlingDelegate(context) as? ExpoHandlingDelegate)?.isAppInForeground() == true) super.onReceiveNotification(context, intent)
+    present(context, notification)
+  }
 }
 
 class NoticeFiles : FileProvider()
