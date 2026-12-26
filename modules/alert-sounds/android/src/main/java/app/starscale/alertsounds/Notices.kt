@@ -12,6 +12,8 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.core.content.FileProvider
 import com.google.firebase.messaging.RemoteMessage
@@ -60,7 +62,7 @@ class NoticePresenter(context: Context) : ExpoPresentationDelegate(context) {
     val right = Pictures.bitmap(context, design.optJSONObject("right"))
     val big = Pictures.bitmap(context, design.optJSONObject("big"))
     if (right != null) builder.setLargeIcon(right)
-    if (logo != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) asConversation(builder, title, text, logo, design.optJSONObject("big").takeIf { big != null }, identifier)
+    if (logo != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) asConversation(builder, title, text, logo, if (big != null) design.optJSONObject("big") else if (right != null) design.optJSONObject("right") else null, identifier)
     else if (big != null) builder.setStyle(Notification.BigPictureStyle().bigPicture(big).setSummaryText(text))
     return builder.build()
   }
@@ -74,9 +76,12 @@ class NoticePresenter(context: Context) : ExpoPresentationDelegate(context) {
     val id = "notice-${identifier.hashCode()}"
     val who = Person.Builder().setName(title.ifBlank { "StarScale" }).setKey(id).setIcon(face).build()
     val open = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
-    val shortcut = ShortcutInfo.Builder(context, id).setShortLabel(title.ifBlank { "StarScale" }).setLongLived(true).setIcon(face).setPerson(who).setIntent(open)
-      .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setExcludedFromSurfaces(ShortcutInfo.SURFACE_LAUNCHER) }.build()
-    context.getSystemService(ShortcutManager::class.java).pushDynamicShortcut(shortcut)
+    val shortcut = ShortcutInfo.Builder(context, id).setShortLabel(title.ifBlank { "StarScale" }).setLongLived(true).setIcon(face).setPerson(who).setIntent(open).build()
+    // Android does not accept a conversation hidden from the launcher. Once shown, it keeps the shortcut by itself: ours leaves the
+    // menu of the app's icon.
+    val shortcuts = context.getSystemService(ShortcutManager::class.java)
+    shortcuts.pushDynamicShortcut(shortcut)
+    Handler(Looper.getMainLooper()).postDelayed({ runCatching { shortcuts.removeDynamicShortcuts(shortcuts.dynamicShortcuts.map { it.id }.filter { it.startsWith("notice-") }) } }, 4000)
     val now = System.currentTimeMillis()
     val style = Notification.MessagingStyle(Person.Builder().setName("StarScale").build())
     if (big != null) Pictures.file(context, big)?.let {

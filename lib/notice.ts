@@ -39,6 +39,11 @@ export const fieldsOf = (design: Notice, items: number) => ({ title: design.titl
 export const shownLogo = (design: Notice) => (design.logo === "image" && !design.logoImage ? "app" : design.logo);
 export const shownRight = (design: Notice) => (design.right === "image" && !design.rightImage ? "none" : design.right);
 export const shownBig = (design: Notice) => (design.big === "image" && !design.bigImage ? "none" : design.big);
+/** Android has one place for a picture once the logo is the seller's (it is then a conversation): the large one goes before the right one. */
+export const pictures = (design: Notice): { right: "right" | "big" | null; big: "right" | "big" | null; talk: boolean } => {
+  const talk = shownLogo(design) !== "app", right = shownRight(design) !== "none" ? "right" as const : null, big = shownBig(design) !== "none" ? "big" as const : null;
+  return talk ? { right: big ?? right, big: big ?? right, talk } : { right, big, talk };
+};
 /** Whether the seller changed anything. Until then, alerts are sent as they always were. */
 export const isPlain = (design: Notice) => lineUp(design) === lineUp(defaults.notice);
 const lineUp = (design: Notice) => JSON.stringify([design.title, design.body, design.color, shownLogo(design), shownRight(design), shownBig(design)]);

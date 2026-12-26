@@ -1,6 +1,10 @@
 // French, Spanish, German, Italian and Portuguese (Brazil) of the texts that came with version 2 of the screens. English is the source.
 type Row = readonly [fr: string, es: string, de: string, it: string, pt: string];
 export const second: Record<string, Row> = {
+  "Some phones, Samsung among them, do not show this colour.": ["Certains téléphones, dont les Samsung, n’affichent pas cette couleur.", "Algunos teléfonos, como los Samsung, no muestran este color.", "Manche Telefone, auch Samsung, zeigen diese Farbe nicht.", "Alcuni telefoni, tra cui i Samsung, non mostrano questo colore.", "Alguns telefones, como os Samsung, não mostram esta cor."],
+  "Right": ["Droite", "Derecha", "Rechts", "Destra", "Direita"],
+  "Picture": ["Image", "Imagen", "Bild", "Immagine", "Imagem"],
+  "The product": ["Produit", "Producto", "Produkt", "Prodotto", "Produto"],
   "Appearance": ["Apparence", "Aspecto", "Aussehen", "Aspetto", "Aparência"],
   "Classic": ["Classique", "Clásico", "Klassisch", "Classico", "Clássico"],
   "Closed": ["Fermée", "Cerrada", "Geschlossen", "Chiusa", "Fechada"],

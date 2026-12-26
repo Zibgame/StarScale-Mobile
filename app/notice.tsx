@@ -2,7 +2,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useState, type ReactNode } from "react";
 import { KeyboardAvoidingView, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppMark, flagUrl, NoticePreview, partNames, PARTS, Shot, type NoticeData, type Part } from "@/components/notice";
+import { AppMark, flagUrl, NoticePreview, PARTS, Shot, type NoticeData, type Part } from "@/components/notice";
 import { Icon } from "@/components/icons";
 import { Order } from "@/components/order";
 import { BackBar, Body, Bones, Button, Choice, Failure, Row, Tap } from "@/components/ui";
@@ -11,7 +11,7 @@ import { api, type ApiError } from "@/lib/api";
 import { NOTICE_COLORS, STYLES, styleOf, usesPhoto, type Style } from "@/lib/notice";
 import { font, usePrefs } from "@/lib/prefs";
 import { MOST_BODY, MOST_TITLE, MOST_WORDS, NOTICE_FIELDS, type Notice, type NoticeField } from "@/lib/settings-rules";
-import { fieldNames, styleNames } from "@/lib/settings-words";
+import { fieldNames, partNames, styleNames } from "@/lib/settings-words";
 import { useShops } from "@/lib/shops";
 import { useData } from "@/lib/useData";
 
@@ -98,14 +98,14 @@ export default function Designer() {
     );
     if (part === "logo") return (
       <>
-        <View style={{ flexDirection: "row", gap: 8 }}>{tile(design.logo === "app", "StarScale", <AppMark size={46} />, () => write({ logo: "app" }))}{tile(design.logo === "photo", t("Product"), photo(23), () => write({ logo: "photo" }))}{tile(design.logo === "flag", t("Flag"), flag(23), () => write({ logo: "flag" }))}</View>
+        <View style={{ flexDirection: "row", gap: 8 }}>{tile(design.logo === "app", "StarScale", <AppMark size={46} />, () => write({ logo: "app" }))}{tile(design.logo === "photo", t("The product"), photo(16), () => write({ logo: "photo" }))}{tile(design.logo === "flag", t("Flag"), flag(16), () => write({ logo: "flag" }))}</View>
         {own("logo")}
         {design.logo !== "app" && !drawsNotices && <Body style={{ color: colors.blue }}>{t("Your own logo shows once the new version of the app is on your phone.")}</Body>}
       </>
     );
-    if (part === "right") return <><View style={{ flexDirection: "row", gap: 8 }}>{tile(design.right === "none", t("Nothing"), nothing, () => write({ right: "none" }))}{tile(design.right === "flag", t("Flag"), flag(), () => write({ right: "flag" }))}{tile(design.right === "photo", t("Product"), photo(), () => write({ right: "photo" }))}</View>{own("right")}</>;
-    if (part === "big") return <><View style={{ flexDirection: "row", gap: 8 }}>{tile(design.big === "none", t("Nothing"), nothing, () => write({ big: "none" }))}{tile(design.big === "photo", t("Product"), photo(), () => write({ big: "photo" }))}</View>{own("big")}</>;
-    return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{NOTICE_COLORS.map((color) => <Tap key={color} role="radio" state={{ checked: design.color === color }} label={color} onPress={() => { buzz("tick"); write({ color }); }} style={{ width: "22.5%", height: 62, backgroundColor: color, borderWidth: design.color === color ? 3 : 1, borderColor: design.color === color ? colors.ink : colors.rule, alignItems: "center", justifyContent: "center" }}>{design.color === color && <Icon name="check" color="#FFFFFF" />}</Tap>)}</View>;
+    if (part === "right") return <><View style={{ flexDirection: "row", gap: 8 }}>{tile(design.right === "none", t("Nothing"), nothing, () => write({ right: "none" }))}{tile(design.right === "flag", t("Flag"), flag(), () => write({ right: "flag" }))}{tile(design.right === "photo", t("The product"), photo(), () => write({ right: "photo" }))}</View>{own("right")}</>;
+    if (part === "big") return <><View style={{ flexDirection: "row", gap: 8 }}>{tile(design.big === "none", t("Nothing"), nothing, () => write({ big: "none" }))}{tile(design.big === "photo", t("The product"), photo(), () => write({ big: "photo" }))}</View>{own("big")}</>;
+    return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{NOTICE_COLORS.map((color) => <Tap key={color} role="radio" state={{ checked: design.color === color }} label={color} onPress={() => { buzz("tick"); write({ color }); }} style={{ width: "22.5%", height: 62, backgroundColor: color, borderWidth: design.color === color ? 3 : 1, borderColor: design.color === color ? colors.ink : colors.rule, alignItems: "center", justifyContent: "center" }}>{design.color === color && <Icon name="check" color="#FFFFFF" />}</Tap>)}<Body muted>{t("Some phones, Samsung among them, do not show this colour.")}</Body></View>;
   };
   const style = styleOf(design);
   return (

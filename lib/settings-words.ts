@@ -8,8 +8,10 @@ export const cardNames: Record<string, string> = { waiting: "Waiting for your OK
 export const accentNames = { electric: "Electric blue", night: "Night blue", sky: "Sky", ink: "Ink" } as const;
 export const alertNames = { sale: "New sale", tracking: "Tracking numbers", flow: "StarFlow", published: "Scheduled listing on sale" } as const;
 export const soundNames: Record<string, string> = { kaching: "Ka-ching", aurora: "Aurora", pulse: "Pulse", glass: "Glass", drop: "Drop", beam: "Beam", dawn: "Dawn", marimba: "Marimba", harp: "Harp", bubble: "Bubble", comet: "Comet", bell: "Bell", tick: "Tick", bloom: "Bloom", system: "System sound", silent: "Silent", device: "My own sound" };
-export const fieldNames: Record<NoticeField, string> = { sale: "New sale", amount: "Amount", items: "Number of items", product: "Product", shop: "Shop", country: "Country", flag: "Flag", order: "Order number", words: "Your words" };
-export const styleNames: Record<Style, string> = { classic: "Classic", country: "Country", product: "Product", person: "Portrait" };
+export const fieldNames: Record<NoticeField, string> = { sale: "New sale", amount: "Amount", items: "Number of items", product: "The product", shop: "Shop", country: "Country", flag: "Flag", order: "Order number", words: "Your words" };
+/** The pieces of a notification that can be touched. */
+export const partNames = { logo: "Logo", title: "Title", body: "Text", right: "Right", big: "Picture", color: "Colour" } as const;
+export const styleNames: Record<Style, string> = { classic: "Classic", country: "Country", product: "The product", person: "Portrait" };
 const values: Record<string, string> = { system: "System", light: "Light", dark: "Dark", comfortable: "Airy", compact: "Compact", full: "Full", calm: "Calm", off: "Off" };
 export const settingNames: Record<string, string> = { theme: "Theme", accent: "Colour", density: "Spacing", motion: "Motion", language: "Language", haptics: "Vibration under the finger", appSounds: "Sounds inside the app", hideAmounts: "Hide amounts", tabs: "Tabs", cards: "Home cards", startShop: "Shop at opening", "quiet.on": "Quiet hours", "quiet.from": "From", "quiet.to": "Until", "quiet.zone": "Time zone" };
 
