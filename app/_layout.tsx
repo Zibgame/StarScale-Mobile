@@ -45,7 +45,7 @@ function Shell() {
       <Stack screenOptions={{ headerShown: false, animation: motion === "off" ? "none" : "slide_from_right", contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Protected guard={status === "in"}>
           <Stack.Screen name="(tabs)" />
-          {["settings/index", "settings/[group]", "history", "alerts", "order", "flow", "flow-plan", "idea", "listing", "files", "file"].map((name) => <Stack.Screen key={name} name={name} />)}
+          {["settings/index", "settings/[group]", "history", "alerts", "notice", "order", "flow", "flow-plan", "idea", "listing", "files", "file"].map((name) => <Stack.Screen key={name} name={name} />)}
         </Stack.Protected>
         <Stack.Protected guard={status === "out"}>
           <Stack.Screen name="connect" />

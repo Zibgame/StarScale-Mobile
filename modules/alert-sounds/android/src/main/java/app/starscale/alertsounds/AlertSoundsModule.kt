@@ -18,6 +18,9 @@ class AlertSoundsModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("StarScaleAlertSounds")
 
+    // Notices.kt is in this app: the server may leave the drawing of notifications to it.
+    Function("noticeVersion") { 1 }
+
     // Moving pictures stop while the battery saver is on.
     Function("isPowerSaveMode") {
       appContext.reactContext?.getSystemService(PowerManager::class.java)?.isPowerSaveMode ?: false

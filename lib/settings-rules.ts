@@ -31,6 +31,21 @@ export const EXTRA_SOUNDS = {
 export type ExtraSound = keyof typeof EXTRA_SOUNDS;
 export const SOUNDS = [...BUILT_IN, ...(Object.keys(EXTRA_SOUNDS) as ExtraSound[])] as const;
 
+/** What the lines of a sale's notification can hold, in the order the seller gives them. "words": a few words of their own. */
+export const NOTICE_FIELDS = ["sale", "amount", "items", "product", "shop", "country", "flag", "order", "words"] as const;
+export type NoticeField = (typeof NOTICE_FIELDS)[number];
+export const MOST_TITLE = 4, MOST_BODY = 6, MOST_WORDS = 40;
+/** The round logo on the left, the picture on the right, and the large one when the notification is opened. "image": the seller's own. */
+export const NOTICE_LOGOS = ["app", "image", "photo", "flag"] as const;
+export const NOTICE_RIGHTS = ["none", "flag", "photo", "image"] as const;
+export const NOTICE_BIGS = ["none", "photo", "image"] as const;
+/** How a notification looks. The words are those of a sale; the logo and the colour are worn by every alert. */
+export type Notice = {
+  title: string[]; body: string[]; words: string; color: string;
+  logo: (typeof NOTICE_LOGOS)[number]; right: (typeof NOTICE_RIGHTS)[number]; big: (typeof NOTICE_BIGS)[number];
+  /** Pictures the seller added (notice_images), by number. */ logoImage: string | null; rightImage: string | null; bigImage: string | null;
+};
+
 export type AlertChoice = { on: boolean; sound: string; vibrate: boolean };
 export type AppSettings = {
   theme: (typeof THEMES)[number];
@@ -50,6 +65,7 @@ export type AppSettings = {
   startShop: string | null;
   quiet: { on: boolean; from: string; to: string; zone: string };
   alerts: Record<Alert, AlertChoice>;
+  notice: Notice;
 };
 
 export const defaults: AppSettings = {
@@ -64,6 +80,8 @@ export const defaults: AppSettings = {
     // The hour of a scheduled listing is chosen for the buyers: the seller may be asleep.
     published: { on: true, sound: "silent", vibrate: false },
   },
+  // What alerts have always looked like: nothing changes for who never opens the designer.
+  notice: { title: ["sale", "amount"], body: ["shop", "items"], words: "", color: "#2047FD", logo: "app", right: "none", big: "none", logoImage: null, rightImage: null, bigImage: null },
 };
 
 export type Value = string | boolean | null | string[];
@@ -81,6 +99,10 @@ const zone: Rule = (value) => {
 const sound: Rule = (value) => typeof value === "string" && ((SOUNDS as readonly string[]).includes(value) || value === "device" || /^srv:[a-f0-9]{32}$/.test(value));
 const shop: Rule = (value) => value === null || (typeof value === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value));
 
+const colour: Rule = (value) => typeof value === "string" && /^#[0-9A-F]{6}$/.test(value);
+/** One line, without the signs that turn or hide text. */
+const words: Rule = (value) => typeof value === "string" && value.length <= MOST_WORDS && !/[\p{Cc}\u2028-\u202e\u2066-\u2069]/u.test(value);
+
 export const rules: Record<string, Rule> = {
   theme: one(THEMES), accent: one(ACCENTS), density: one(DENSITIES), motion: one(MOTIONS), language: one(LANGUAGES),
   haptics: yesNo, appSounds: yesNo, hideAmounts: yesNo,
@@ -89,9 +111,12 @@ export const rules: Record<string, Rule> = {
   cards: some(CARDS, 0, CARDS.length), startShop: shop,
   "quiet.on": yesNo, "quiet.from": clock, "quiet.to": clock, "quiet.zone": zone,
   ...Object.fromEntries(ALERTS.flatMap((kind) => [[`alerts.${kind}.on`, yesNo], [`alerts.${kind}.sound`, sound], [`alerts.${kind}.vibrate`, yesNo]])),
+  "notice.title": some(NOTICE_FIELDS, 1, MOST_TITLE), "notice.body": some(NOTICE_FIELDS, 0, MOST_BODY), "notice.words": words, "notice.color": colour,
+  "notice.logo": one(NOTICE_LOGOS), "notice.right": one(NOTICE_RIGHTS), "notice.big": one(NOTICE_BIGS),
+  "notice.logoImage": shop, "notice.rightImage": shop, "notice.bigImage": shop,
 };
-/** What an assistant may not set: which shop opens, and sounds only the phone can know. */
-export const assistantMay = (path: string, value: unknown) => path !== "startShop" && !(path.endsWith(".sound") && !(SOUNDS as readonly unknown[]).includes(value));
+/** What an assistant may not set: which shop opens, how a notification is drawn, and sounds only the phone can know. */
+export const assistantMay = (path: string, value: unknown) => path !== "startShop" && !path.startsWith("notice.") && !(path.endsWith(".sound") && !(SOUNDS as readonly unknown[]).includes(value));
 
 const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 /** { quiet: { on: true } } becomes { "quiet.on": true }. */

@@ -1,1 +1,19 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Expo's own ones wait at priority -1: these come first, and hand over everything they do not draw. -->
+    <service android:name=".NoticeMessagingService" android:exported="false">
+      <intent-filter android:priority="1">
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+    <receiver android:name=".NoticeService" android:enabled="true" android:exported="false">
+      <intent-filter android:priority="1">
+        <action android:name="expo.modules.notifications.NOTIFICATION_EVENT" />
+      </intent-filter>
+    </receiver>
+    <!-- The large picture of a notification with a logo of its own is read by Android from here. -->
+    <provider android:name=".NoticeFiles" android:authorities="${applicationId}.notices" android:exported="false" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/notice_paths" />
+    </provider>
+  </application>
+</manifest>

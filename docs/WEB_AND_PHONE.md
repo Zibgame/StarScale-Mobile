@@ -37,6 +37,7 @@ Kept up to date with each feature. "Phone" is this app, version 2 (23/12/2026). 
 | Credits | Balance, plan, movements | yes, read only | Credits |
 | | Buy, change plan | no | site: store rules, no payment in the app |
 | Alerts | Per event and per shop, sound, vibration, quiet hours | yes | Settings → Alerts |
+| | Design of the sale notification: words, logo, pictures, colour, test | yes | Settings → Sale notification |
 | Assistant | ChatGPT / Claude change the app's look and alerts | yes | Settings → Assistant |
 | Shops | Switch | yes | top of the pages |
 | | Connect Etsy, proxies, team, roles | no | site |

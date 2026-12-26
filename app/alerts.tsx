@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, ScrollView, Text, View } from "react-native";
 import { Icon } from "@/components/icons";
@@ -18,6 +19,7 @@ type For = { alert: Alert; shop?: string };
 export default function Alerts() {
   const { t, colors, settings, set, buzz } = usePrefs();
   const { shops } = useShops();
+  const router = useRouter();
   const { prefs, update } = useAlertPrefs();
   const [push, setPush] = useState<"unknown" | "ok" | "denied" | "unavailable">("unknown"), [message, setMessage] = useState(""), [choosing, setChoosing] = useState<For | null>(null), [scope, setScope] = useState("all");
   useEffect(() => { void enablePush().then(setPush); }, []);
@@ -83,6 +85,7 @@ export default function Alerts() {
           <View key={alert} style={{ borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.card, paddingHorizontal: 16 }}>
             <Line first title={t(alertNames[alert])} right={<Toggle label={t(alertNames[alert])} value={on} onChange={(next) => set({ [`alerts.${alert}.on`]: next })} />} />
             {on && <Line title={t("Sound")} value={nameOf(sound)} tone={colors.blue} onPress={() => { setMessage(""); setChoosing({ alert }); }} />}
+            {on && alert === "sale" && <Line title={t("Appearance")} value={t("Customise")} tone={colors.blue} onPress={() => router.push("/notice")} />}
             {on && <Line title={t("Vibration")} right={<Toggle label={`${t(alertNames[alert])}, ${t("Vibration")}`} value={vibrate} onChange={(next) => set({ [`alerts.${alert}.vibrate`]: next })} />} />}
           </View>
         );

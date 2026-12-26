@@ -1,12 +1,15 @@
 // How each setting is called on screen: in the settings, in their search, and when an assistant changed one.
 import { localeNames, type Locale } from "./i18n";
 import { places, type Place } from "./places";
-import type { Value } from "./settings-rules";
+import type { Style } from "./notice";
+import type { NoticeField, Value } from "./settings-rules";
 
 export const cardNames: Record<string, string> = { waiting: "Waiting for your OK", sales: "Sales curve", figures: "Figures", month: "End of the month", ship: "Orders to ship", products: "Best sellers", shortcuts: "Shortcuts", credits: "Credits" };
 export const accentNames = { electric: "Electric blue", night: "Night blue", sky: "Sky", ink: "Ink" } as const;
 export const alertNames = { sale: "New sale", tracking: "Tracking numbers", flow: "StarFlow", published: "Scheduled listing on sale" } as const;
 export const soundNames: Record<string, string> = { kaching: "Ka-ching", aurora: "Aurora", pulse: "Pulse", glass: "Glass", drop: "Drop", beam: "Beam", dawn: "Dawn", marimba: "Marimba", harp: "Harp", bubble: "Bubble", comet: "Comet", bell: "Bell", tick: "Tick", bloom: "Bloom", system: "System sound", silent: "Silent", device: "My own sound" };
+export const fieldNames: Record<NoticeField, string> = { sale: "New sale", amount: "Amount", items: "Number of items", product: "Product", shop: "Shop", country: "Country", flag: "Flag", order: "Order number", words: "Your words" };
+export const styleNames: Record<Style, string> = { classic: "Classic", country: "Country", product: "Product", person: "Portrait" };
 const values: Record<string, string> = { system: "System", light: "Light", dark: "Dark", comfortable: "Airy", compact: "Compact", full: "Full", calm: "Calm", off: "Off" };
 export const settingNames: Record<string, string> = { theme: "Theme", accent: "Colour", density: "Spacing", motion: "Motion", language: "Language", haptics: "Vibration under the finger", appSounds: "Sounds inside the app", hideAmounts: "Hide amounts", tabs: "Tabs", cards: "Home cards", startShop: "Shop at opening", "quiet.on": "Quiet hours", "quiet.from": "From", "quiet.to": "Until", "quiet.zone": "Time zone" };
 

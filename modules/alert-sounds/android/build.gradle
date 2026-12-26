@@ -9,3 +9,11 @@ version = '1.0.0'
 android {
   namespace "app.starscale.alertsounds"
 }
+
+dependencies {
+  // Notices.kt goes through Expo's own presenter, so that taps, history and the open app keep working.
+  // Expo ships it already built: the same version as the one in package.json, whatever it becomes.
+  implementation "host.exp.exponent:expo.modules.notifications:${new groovy.json.JsonSlurper().parse(new File(["node", "--print", "require.resolve('expo-notifications/package.json')"].execute(null, rootDir).text.trim())).version}"
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+  implementation 'androidx.core:core:1.17.0'
+}

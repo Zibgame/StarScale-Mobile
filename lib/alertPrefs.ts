@@ -1,6 +1,7 @@
 // The sounds of alerts on THIS phone: the files installed on it, and what one shop was given of its own. What rings for every shop is a
 // setting of the account (lib/prefs.tsx). Both are told to the server, which chooses the Android channel of each push.
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { requireOptionalNativeModule } from "expo";
 import { useSyncExternalStore } from "react";
 import { api, hasToken } from "./api";
 import { BUILT_IN, EXTRA_SOUNDS, type Alert, type AppSettings, type ExtraSound } from "./settings-rules";
@@ -33,6 +34,9 @@ export function useAlertPrefs() {
   return { prefs: now, update: updateAlertPrefs };
 }
 
+/** 1 when this build draws the designed notifications itself (logo, pictures). Older builds receive an ordinary one with the designed words. */
+export const drawsNotices = (() => { try { return requireOptionalNativeModule<{ noticeVersion?: () => number }>("StarScaleAlertSounds")?.noticeVersion?.() ?? 0; } catch { return 0; } })();
+
 const isExtra = (sound: string): sound is ExtraSound => Object.hasOwn(EXTRA_SOUNDS, sound);
 /** The name a sound of the settings has on this phone; the closest built-in one while it is not installed. */
 export function toneOf(at: AlertPrefs, sound: string): Tone {
@@ -52,6 +56,6 @@ export async function syncAlertPrefs(settings: AppSettings) {
   const now = await readAlertPrefs(), line = <T,>(of: (kind: Alert) => T) => ({ sale: of("sale"), tracking: of("tracking") });
   await api("/api/mobile/v1/device", { method: "PUT", body: { prefs: {
     shops: now.shops, lang: settings.language, sounds: line((kind) => toneOf(now, settings.alerts[kind].sound)), vibrate: line((kind) => settings.alerts[kind].vibrate), enabled: line((kind) => settings.alerts[kind].on),
-    customToneId: now.customTone?.id, installed: Object.fromEntries(Object.entries(now.installed ?? {}).map(([key, value]) => [key, value.id])), chords: now.chords ?? {},
+    customToneId: now.customTone?.id, installed: Object.fromEntries(Object.entries(now.installed ?? {}).map(([key, value]) => [key, value.id])), chords: now.chords ?? {}, ...(drawsNotices ? { notice: drawsNotices } : {}),
   } } }).catch(() => undefined);
 }
