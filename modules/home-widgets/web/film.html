@@ -3,7 +3,7 @@
 <script>
 // One widget is filmed at a time; Studio.kt asks, and receives each picture as it is made.
 window.shoot = async (job) => {
-  try { WG.derive(job.data, job.language); const states = await WG.film(job, (state, part, index, url) => Android.frame(job.id, state, part, index, url.slice(url.indexOf(",") + 1))); Android.done(job.id, states); }
+  try { const began = performance.now(); job.ready = (states, length) => Android.resting(job.id, states, length); WG.derive(job.data, job.language); const states = await WG.film(job, (state, part, index, url) => Android.frame(job.id, state, part, index, url.slice(url.indexOf(",") + 1))); Android.done(job.id, states); console.log("filmed " + job.kind + " in " + Math.round(performance.now() - began)); }
   catch (error) { Android.failed(job.id, String(error && error.message || error)); }
 };
 Android.ready();

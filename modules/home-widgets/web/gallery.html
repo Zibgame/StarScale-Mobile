@@ -29,7 +29,6 @@ select{width:100%;margin-top:14px;appearance:none;padding-right:44px;background:
 // Every widget, alive, with the real figures of the chosen shop. The app (GalleryActivity.kt) answers through `Android`.
 const $ = (id) => document.getElementById(id), start = JSON.parse(Android.start()), li = Math.max(0, ["en", "fr", "es", "de", "it", "pt"].indexOf(start.language)), say = (key) => SAY[key][li];
 const kept = start.config || {}, now = { shop: kept.shop || start.shop, size: start.size || "m", theme: kept.theme || "star", pal: kept.pal || null, hide: !!kept.hide };
-window.LITE = 1;
 document.documentElement.lang = ["en", "fr", "es", "de", "it", "pt"][li]; if (start.dark) document.documentElement.classList.add("dark");
 document.body.style.setProperty("--top", start.top + "px"); document.body.style.setProperty("--bottom", start.bottom + "px");
 $("t").textContent = say("title"); $("x").setAttribute("aria-label", say("close")); $("x").onclick = () => Android.close();
@@ -59,15 +58,18 @@ function draw() {
       waiting.set(canvas, async () => { shown = await WG.show(canvas, { kind, size: now.size, theme: now.theme, pal: now.pal, hide: now.hide, tel: start.tel }); });
       eye.observe(canvas);
       card.onclick = (event) => { if (!shown) return; const box = canvas.getBoundingClientRect(); WG.touch(shown, event.clientX ? (event.clientX - box.left) / box.width * shown.w : undefined, event.clientX ? (event.clientY - box.top) / box.height * shown.h : undefined); };
-      add.onclick = () => Android.add(JSON.stringify({ kind, size: now.size, shop: now.shop, theme: now.theme, pal: now.pal, hide: now.hide }), canvas.toDataURL("image/webp", 0.8));
+      add.onclick = () => Android.add(JSON.stringify({ kind, size: now.size, shop: now.shop, theme: now.theme, pal: now.pal, hide: now.hide }), now.theme === "verre" ? canvas.toDataURL("image/webp", 0.9) : canvas.toDataURL("image/jpeg", 0.92));
       grid.append(el("div", {}, card, el("div", { className: "n" }, el("span", { textContent: name }), add)));
     }
     list.append(el("h2", { textContent: say(group) }), grid);
   }
 }
 function note(key, retry) { WG.hush(); round++; $("list").textContent = ""; bar(); const box = $("msg"); box.hidden = false; box.textContent = say(key); if (retry) { const again = el("button", { type: "button", textContent: say("again") }); again.onclick = load; box.append(again); } }
-function load() { note("loading"); Android.figures(now.shop || ""); }
-window.figures = (answer) => { if (answer.shops) shops = answer.shops; if (answer.shop && (!now.shop || !shops.some((one) => one.id === now.shop))) now.shop = answer.shop; if (answer.shop && answer.shop !== now.shop) return; if (!answer.data) return note("offline", true); $("msg").hidden = true; WG.derive(answer.data, start.language); draw(); };
+let drawn = null;
+function load() { drawn = null; note("loading"); Android.figures(now.shop || ""); }
+window.figures = (answer) => { if (answer.shops) shops = answer.shops; if (answer.shop && (!now.shop || !shops.some((one) => one.id === now.shop))) now.shop = answer.shop; if (answer.shop && answer.shop !== now.shop) return; if (!answer.data) return note("offline", true); $("msg").hidden = true; WG.derive(answer.data, start.language);
+  // Fresher figures of the shop already on the screen: the widgets take them where they are, nothing is drawn again from nothing.
+  if (drawn !== now.shop) { drawn = now.shop; draw(); } };
 window.byHand = () => alert(say("by"));
 load();
 </script></body></html>

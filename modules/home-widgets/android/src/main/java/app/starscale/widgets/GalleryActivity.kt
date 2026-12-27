@@ -18,6 +18,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.Executors
 
 /** Every widget, alive, with the seller's own figures: opened from the app to add one, or by the phone to change one already placed. */
@@ -78,8 +79,10 @@ class GalleryActivity : Activity() {
     }
     @JavascriptInterface fun add(chosen: String, picture: String) = runOnUiThread {
       val context = this@GalleryActivity; val raw = JSONObject(chosen); val look = Look.of(raw)
+      val bytes = runCatching { Base64.decode(picture.substringAfter(","), Base64.DEFAULT) }.getOrNull()
+      bytes?.let { File(Shelf.root(context), "first.pic").writeBytes(it) }
       if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
-        Shelf.place(context, id, look); Shelf.state(context, id, 0); WidgetJobs.now(context)
+        Shelf.place(context, id, look); Shelf.state(context, id, 0); Scene.first(context, id); WidgetJobs.now(context)
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)); finish(); return@runOnUiThread
       }
       val manager = AppWidgetManager.getInstance(context); val size = when (raw.optString("size")) { "s" -> SmallWidget::class.java; "l" -> LargeWidget::class.java; else -> WideWidget::class.java }
@@ -87,7 +90,7 @@ class GalleryActivity : Activity() {
       Shelf.await(context, look)
       // Android adds the number of the new widget to this answer, so it has to be mutable; it can only reach our own receiver.
       val answer = PendingIntent.getBroadcast(context, 1, Intent(context, WidgetSignals::class.java).setAction(WidgetSignals.PINNED), PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-      val shown = runCatching { Base64.decode(picture.substringAfter(","), Base64.DEFAULT).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }.getOrNull()
+      val shown = bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
       val extras = shown?.let { Bundle().apply { putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, Scene.preview(context, it)) } }
       manager.requestPinAppWidget(ComponentName(context, size), extras, answer)
     }

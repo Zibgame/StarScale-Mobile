@@ -38,14 +38,18 @@ open class LocalPages(private val context: Context) : WebViewClient() {
 /** Films widgets with the same drawings as the gallery, in a page nobody sees. One at a time, away from the main thread. */
 object Studio {
   private const val PATIENCE = 90L
-  class Job(val id: String, val order: JSONObject, val folder: File) { val done = CountDownLatch(1); @Volatile var states = 0; @Volatile var problem: String? = null }
+  class Job(val id: String, val order: JSONObject, val folder: File, val atRest: () -> Unit = {}) { val done = CountDownLatch(1); @Volatile var length = 1500; @Volatile var states = 0; @Volatile var problem: String? = null }
 
   @Volatile private var job: Job? = null
+  @Volatile private var web: WebView? = null
+  /** Opening the page costs seconds: it waits a moment for the next order. */
+  private val close = Runnable { web?.apply { stopLoading(); removeJavascriptInterface("Android"); destroy() }; web = null }
   private val main = Handler(Looper.getMainLooper())
 
   private class Bridge(private val ready: CountDownLatch) {
     @JavascriptInterface fun ready() = ready.countDown()
-    @JavascriptInterface fun frame(id: String, state: Int, part: Int, index: Int, picture: String) { job?.takeIf { it.id == id }?.let { File(it.folder, "$state-$part-${"%02d".format(index)}.webp").writeBytes(Base64.decode(picture, Base64.DEFAULT)) } }
+    @JavascriptInterface fun frame(id: String, state: Int, part: Int, index: Int, picture: String) { job?.takeIf { it.id == id }?.let { File(it.folder, "$state-$part-${"%02d".format(index)}.pic").writeBytes(Base64.decode(picture, Base64.DEFAULT)) } }
+    @JavascriptInterface fun resting(id: String, states: Int, length: Int) { job?.takeIf { it.id == id }?.let { it.states = states; it.length = length; it.atRest() } }
     @JavascriptInterface fun done(id: String, states: Int) { job?.takeIf { it.id == id }?.let { it.states = states; it.done.countDown() } }
     @JavascriptInterface fun failed(id: String, why: String) { job?.takeIf { it.id == id }?.let { it.problem = why; it.done.countDown() } }
   }
@@ -54,15 +58,16 @@ object Studio {
   @SuppressLint("SetJavaScriptEnabled")
   @Synchronized fun film(context: Context, jobs: List<Job>, each: (Job) -> Unit) {
     if (jobs.isEmpty()) return
-    var web: WebView? = null
+    main.removeCallbacks(close)
     val ready = CountDownLatch(1)
     main.post {
+      if (web != null) { ready.countDown(); return@post }
       runCatching {
         web = WebView(context.applicationContext).apply {
           settings.javaScriptEnabled = true; settings.blockNetworkLoads = false
           settings.allowFileAccess = false; settings.allowContentAccess = false
           webViewClient = object : LocalPages(context.applicationContext) {
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { job?.let { it.problem = "renderer gone"; it.done.countDown() }; web = null; view.destroy(); return true }
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { web = null; job?.let { it.problem = "renderer gone"; it.done.countDown() }; view.destroy(); return true }
           }
           addJavascriptInterface(Bridge(ready), "Android")
           layout(0, 0, 720, 720); onResume(); resumeTimers()
@@ -71,7 +76,7 @@ object Studio {
       }.onFailure { Log.w("StarScaleWidgets", "no page: ${it.message}"); ready.countDown() }
     }
     try {
-      if (!ready.await(30, TimeUnit.SECONDS)) return
+      if (!ready.await(30, TimeUnit.SECONDS)) { main.post(close); return }
       for (one in jobs) {
         one.folder.deleteRecursively(); one.folder.mkdirs(); job = one
         val began = System.currentTimeMillis()
@@ -80,8 +85,9 @@ object Studio {
         job = null
         Log.i("StarScaleWidgets", "${one.order.optString("kind")}: ${one.states} states, ${System.currentTimeMillis() - began} ms ${one.problem ?: ""}")
         if (one.problem == null) each(one) else one.folder.deleteRecursively()
-        if (one.problem == "too slow" || web == null) break
+        if (one.problem == "too slow") { main.post(close); break }
+        if (web == null) break
       }
-    } finally { job = null; main.post { web?.apply { stopLoading(); removeJavascriptInterface("Android"); destroy() } } }
+    } finally { job = null; main.postDelayed(close, 90_000) }
   }
 }

@@ -100,7 +100,7 @@ object Shelf {
     } finally { connection.disconnect() }
   }
   /** Reads the figures of one shop again. What was known stays when the network does not answer; a refused key signs the widgets out. */
-  fun read(context: Context, shop: String): JSONObject? = try {
+  fun read(context: Context, shop: String, age: Long = 0): JSONObject? = if (age > 0 && System.currentTimeMillis() - file(context, shop).lastModified() < age) kept(context, shop) else try {
     ask(context, "/api/mobile/v1/widget?shop=${URLEncoder.encode(shop, "UTF-8")}&tz=${URLEncoder.encode(TimeZone.getDefault().id, "UTF-8")}").also { fresh -> file(context, shop).apply { parentFile?.mkdirs() }.writeText(fresh.toString()) }
   } catch (error: Refused) {
     when (error.status) { 401 -> { forget(context); null } else -> kept(context, shop) }
