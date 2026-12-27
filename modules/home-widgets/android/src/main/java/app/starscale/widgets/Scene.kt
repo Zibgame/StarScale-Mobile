@@ -25,6 +25,9 @@ object Scene {
   /** Pictures for one turn at rest and for one entrance; between two of them the home screen fades, so that it moves as smoothly as the phone can draw. */
   private const val PICTURES = 30
   private const val TURN = 3360
+  /** What moves slowly looks the same with fewer pictures, since the fades fill in (measured: under 5 % of light on the worst pixels). Lighter for the home screen, and faster to make. */
+  private const val FEW = 12
+  private val SLOW = setOf("coffre", "calendrier", "ventes", "jour", "sommet", "meteo", "record", "rythme", "duel", "star", "fil", "dessus", "sisyphe", "mont", "jourj")
   /** Widgets that lead somewhere: a touch opens that page of the app. The others play. */
   private val OPENS = mapOf("jour" to "", "fil" to "orders", "star" to "library")
 
@@ -58,7 +61,7 @@ object Scene {
     val picture = (w * scale).roundToInt().toLong() * (h * scale).roundToInt() * if (clear(context, id)) 4 else 2
     val room = max(1, (budget(context) / picture).toInt()) - 2
     val order = JSONObject().put("kind", look.kind).put("box", org.json.JSONArray(listOf(w, h))).put("k", scale).put("theme", look.theme).put("pal", look.pal ?: JSONObject.NULL).put("hide", look.hide)
-      .put("rest", if (still(context)) 1 else PICTURES.coerceAtMost(room).coerceAtLeast(1)).put("enter", if (still(context)) 0 else PICTURES.coerceAtMost(room).coerceAtLeast(1)).put("language", Shelf.language(context)).put("one", look.kind in OPENS)
+      .put("rest", if (still(context)) 1 else (if (look.kind in SLOW) FEW else PICTURES).coerceAtMost(room).coerceAtLeast(1)).put("enter", if (still(context)) 0 else PICTURES.coerceAtMost(room).coerceAtLeast(1)).put("language", Shelf.language(context)).put("one", look.kind in OPENS)
     if (Build.VERSION.SDK_INT < 31) order.put("round", 22)
     if (look.theme == "tel") Shelf.paint(context)?.let { order.put("tel", it) }
     // The moment of the reading is not a change by itself, except for the weather, which looks at the time of day.
@@ -68,7 +71,7 @@ object Scene {
     val folder = File(Shelf.root(context), "films/$id.new")
     id to Studio.Job("$id-${System.nanoTime()}", order.put("id", "").put("data", data), folder) { arrive(context, id, folder) }.also { job -> order.put("id", job.id).put("mark", mark) }
   }
-  private const val VERSION = 5
+  private const val VERSION = 6
   /** What only some widgets draw: when it changes, the others keep their film. */
   private val SPECIAL = mapOf("total" to setOf("sommet", "definition"), "biggest" to setOf("piece", "gravite"), "reviews" to setOf("avis"), "last" to setOf("fil"))
   private val INSIGHT = mapOf("forecast" to setOf("prevision", "sisyphe"), "hours" to setOf("rythme", "meteo"), "weekday" to setOf("rythme"), "places" to setOf("monde"), "countries" to setOf("monde"), "star" to setOf("star"), "months" to setOf("dessus"), "record" to setOf("record", "boutons"), "usual" to setOf("jour", "meteo", "boutons"))
@@ -113,7 +116,7 @@ object Scene {
   /** Puts pictures on the home screen, `pace` milliseconds apart. A touch plays the widget, or opens the app when it leads there or has nothing to play. */
   private fun show(context: Context, id: Int, pictures: List<Bitmap>, entrance: Boolean, pace: Int): Boolean {
     if (pictures.isEmpty()) return false
-    val views = RemoteViews(context.packageName, if (entrance) R.layout.widget_entrance else R.layout.widget_scene)
+    val views = RemoteViews(context.packageName, if (entrance) R.layout.widget_entrance else if (pace > 200) R.layout.widget_slow else R.layout.widget_scene)
     if (clear(context, id)) views.setInt(android.R.id.background, "setBackgroundResource", R.drawable.widget_glass)
     views.setImageViewBitmap(R.id.still, pictures.first())
     views.removeAllViews(R.id.film)

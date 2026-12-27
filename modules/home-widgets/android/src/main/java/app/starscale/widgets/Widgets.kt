@@ -87,10 +87,11 @@ class WidgetJobs : JobService() {
     private fun info(context: Context, id: Int) = JobInfo.Builder(id, ComponentName(context, WidgetJobs::class.java))
 
     fun keepFresh(context: Context) { if (jobs(context).getPendingJob(HALF_HOUR) == null) jobs(context).schedule(info(context, HALF_HOUR).setPeriodic(30 * 60_000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build()) }
-    fun now(context: Context, after: Long = 0, fresh: Boolean = false) {
+    /** `quiet`: nobody is waiting for it. */
+    fun now(context: Context, after: Long = 0, fresh: Boolean = false, quiet: Boolean = false) {
       if (Shelf.ids(context).isEmpty()) return
       val job = info(context, NOW).setExtras(android.os.PersistableBundle().apply { putInt("fresh", if (fresh) 1 else 0) })
-      if (after > 0 || Build.VERSION.SDK_INT < 31) job.setMinimumLatency(after).setOverrideDeadline(after + 5_000) else job.setExpedited(true)
+      if (after > 0 || quiet || Build.VERSION.SDK_INT < 31) job.setMinimumLatency(after).setOverrideDeadline(after + 5_000) else job.setExpedited(true)
       jobs(context).schedule(job.build())
     }
     fun hide(context: Context, id: Int) { jobs(context).schedule(info(context, HIDE + id % 1000).setMinimumLatency(9_000).setOverrideDeadline(12_000).setExtras(android.os.PersistableBundle().apply { putInt("hide", id) }).build()) }

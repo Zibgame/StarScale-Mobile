@@ -13,7 +13,7 @@ class HomeWidgetsModule : Module() {
     Name("HomeWidgets")
     AsyncFunction("connect") { token: String, api: String, language: String, shop: String -> Shelf.connect(context, token, api, language, shop); WidgetJobs.now(context) }
     AsyncFunction("disconnect") { -> Shelf.forget(context); WidgetJobs.now(context) }
-    AsyncFunction("refresh") { -> WidgetJobs.now(context) }
+    AsyncFunction("refresh") { -> WidgetJobs.now(context, quiet = true) }
     AsyncFunction("openGallery") { -> val intent = Intent(context, GalleryActivity::class.java); (appContext.currentActivity ?: throw Exceptions.MissingActivity()).startActivity(intent) }
   }
 }

@@ -38,6 +38,8 @@ open class LocalPages(private val context: Context) : WebViewClient() {
 /** Films widgets with the same drawings as the gallery, in a page nobody sees. One at a time, away from the main thread. */
 object Studio {
   private const val PATIENCE = 90L
+  /** The page waits for this answer: a short rest after each picture, so that whatever the person is doing on the phone comes first. */
+  private const val REST = 6L
   class Job(val id: String, val order: JSONObject, val folder: File, val atRest: () -> Unit = {}) { val done = CountDownLatch(1); @Volatile var length = 1500; @Volatile var states = 0; @Volatile var problem: String? = null }
 
   @Volatile private var job: Job? = null
@@ -48,7 +50,7 @@ object Studio {
 
   private class Bridge(private val ready: CountDownLatch) {
     @JavascriptInterface fun ready() = ready.countDown()
-    @JavascriptInterface fun frame(id: String, state: Int, part: Int, index: Int, picture: String) { job?.takeIf { it.id == id }?.let { File(it.folder, "$state-$part-${"%02d".format(index)}.pic").writeBytes(Base64.decode(picture, Base64.DEFAULT)) } }
+    @JavascriptInterface fun frame(id: String, state: Int, part: Int, index: Int, picture: String) { job?.takeIf { it.id == id }?.let { File(it.folder, "$state-$part-${"%02d".format(index)}.pic").writeBytes(Base64.decode(picture, Base64.DEFAULT)) }; Thread.sleep(REST) }
     @JavascriptInterface fun resting(id: String, states: Int, length: Int) { job?.takeIf { it.id == id }?.let { it.states = states; it.length = length; it.atRest() } }
     @JavascriptInterface fun done(id: String, states: Int) { job?.takeIf { it.id == id }?.let { it.states = states; it.done.countDown() } }
     @JavascriptInterface fun failed(id: String, why: String) { job?.takeIf { it.id == id }?.let { it.problem = why; it.done.countDown() } }
@@ -70,6 +72,7 @@ object Studio {
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { web = null; job?.let { it.problem = "renderer gone"; it.done.countDown() }; view.destroy(); return true }
           }
           addJavascriptInterface(Bridge(ready), "Android")
+          setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, false)
           layout(0, 0, 720, 720); onResume(); resumeTimers()
           loadUrl(LocalPages.page("film.html"))
         }
