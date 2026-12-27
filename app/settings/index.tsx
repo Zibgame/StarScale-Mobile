@@ -4,6 +4,7 @@ import { TextInput, View } from "react-native";
 import { Icon, type IconName } from "@/components/icons";
 import { Button, Confirm, Empty, Line, Page, Title } from "@/components/ui";
 import { font, usePrefs } from "@/lib/prefs";
+import { homeWidgets } from "@/modules/home-widgets";
 import { defaults, flat } from "@/lib/settings-rules";
 import { accentNames, settingNames, settingWords } from "@/lib/settings-words";
 
@@ -31,8 +32,8 @@ export default function Settings() {
         <Icon name="ideas" color={colors.muted} size={20} />
         <TextInput value={words} onChangeText={setWords} accessibilityLabel={t("Search the settings")} placeholder={t("Search the settings")} placeholderTextColor={colors.muted} autoCorrect={false} returnKeyType="search" style={{ flex: 1, minHeight: 54, paddingHorizontal: 12, color: colors.ink, fontFamily: font.regular, fontSize: 17 }} />
       </View>
-      {q ? <View>{found.map(({ group, item }, index) => <Line key={`${group}-${item}`} first={!index} title={t(item)} text={item === names[group].title ? null : t(names[group].title)} icon={names[group].icon} onPress={() => go(group)} />)}{!found.length && <Empty text={t("Nothing found. Try other words.")} />}</View> : (
-        <View>{(Object.keys(names) as Group[]).map((group, index) => <Line key={group} first={!index} title={t(names[group].title)} text={now[group]} icon={names[group].icon} onPress={() => go(group)} />)}</View>
+      {q ? <View>{found.map(({ group, item }, index) => <Line key={`${group}-${item}`} first={!index} title={t(item)} text={item === names[group].title ? null : t(names[group].title)} icon={names[group].icon} onPress={() => go(group)} />)}{homeWidgets && plain(t("Home screen widgets")).includes(q) && <Line title={t("Home screen widgets")} icon="library" onPress={() => void homeWidgets?.openGallery()} />}{!found.length && !(homeWidgets && plain(t("Home screen widgets")).includes(q)) && <Empty text={t("Nothing found. Try other words.")} />}</View> : (
+        <View>{(Object.keys(names) as Group[]).map((group, index) => <Line key={group} first={!index} title={t(names[group].title)} text={now[group]} icon={names[group].icon} onPress={() => go(group)} />)}{homeWidgets && <Line title={t("Home screen widgets")} icon="library" onPress={() => void homeWidgets?.openGallery()} />}</View>
       )}
       {!q && <View style={{ marginTop: gap(12) }}><Button label={t("Reset the settings")} kind="quiet" onPress={() => setAsking(true)} /></View>}
       <Confirm visible={asking} title={t("Reset the settings?")} text={t("Look, tabs, sounds and quiet hours go back to how they were at first. Your shops and your language do not change.")} action={t("Reset")} onCancel={() => setAsking(false)}

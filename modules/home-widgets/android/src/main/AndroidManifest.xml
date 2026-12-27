@@ -1,0 +1,24 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <application>
+    <receiver android:name="app.starscale.mobile.widget.StarScaleToday" android:exported="true" android:label="@string/widget_wide">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_wide" />
+    </receiver>
+    <receiver android:name=".SmallWidget" android:exported="true" android:label="@string/widget_small">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_small" />
+    </receiver>
+    <receiver android:name=".LargeWidget" android:exported="true" android:label="@string/widget_large">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_large" />
+    </receiver>
+    <receiver android:name=".WidgetSignals" android:exported="false" />
+    <service android:name=".WidgetJobs" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+    <activity android:name=".GalleryActivity" android:exported="true" android:theme="@style/WidgetGallery" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:excludeFromRecents="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+    </activity>
+  </application>
+</manifest>

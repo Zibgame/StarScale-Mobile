@@ -37,6 +37,8 @@ class NoticeMessagingService : ExpoFirebaseMessagingService() {
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     runCatching { remoteMessage.data["body"]?.let { JSONObject(it).optJSONObject("notice") }?.let { Pictures.fetch(this, it) } }
     super.onMessageReceived(remoteMessage)
+    // The home-screen widgets read their figures again (modules/home-widgets).
+    runCatching { sendBroadcast(Intent("app.starscale.widgets.SOLD").setClassName(this, "app.starscale.widgets.WidgetSignals")) }
   }
 }
 

@@ -12,6 +12,7 @@ import { createChannels, listenForAlerts, listenForTaps, openedByAlert, readySou
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { PrefsProvider, usePrefs } from "@/lib/prefs";
 import { ShopsProvider } from "@/lib/shops";
+import { useHomeWidgets } from "@/lib/widgets";
 
 export { ErrorBoundary } from "expo-router";
 void SplashScreen.preventAutoHideAsync();
@@ -19,6 +20,7 @@ void SplashScreen.preventAutoHideAsync();
 function Shell() {
   const { dark, settings, motion, colors } = usePrefs();
   const { status } = useAuth();
+  useHomeWidgets();
   const [fonts] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_700Bold, InstrumentSerif_400Regular_Italic });
   useEffect(() => { if (fonts && status !== "loading") void SplashScreen.hideAsync(); }, [fonts, status]);
   useEffect(() => { void createChannels(); return listenForAlerts(); }, []);

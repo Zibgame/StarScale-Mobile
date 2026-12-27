@@ -16,6 +16,8 @@ let language = "en";
 /** What the server says when something goes wrong comes in this language. */
 export const setLanguage = (locale: string) => { language = locale; };
 export const hasToken = () => token !== null;
+/** For the home-screen widgets, which read their figures by themselves while the app is closed. */
+export const currentToken = () => token;
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }

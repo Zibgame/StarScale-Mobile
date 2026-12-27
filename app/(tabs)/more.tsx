@@ -4,6 +4,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { Line, Page, Tap, Title } from "@/components/ui";
 import { pathOf, places, type Place } from "@/lib/places";
 import { font, usePrefs } from "@/lib/prefs";
+import { homeWidgets } from "@/modules/home-widgets";
 import { TABS } from "@/lib/settings-rules";
 
 /** Every page, the ones that are not tabs first. */
@@ -25,6 +26,7 @@ export default function More() {
         {open.includes("library") && tile("files", t("Prompts and files"), "files", () => router.push("/files"))}
       </View>
       <View style={{ marginTop: gap(8) }}>
+        {homeWidgets && <Line title={t("Home screen widgets")} icon="library" onPress={() => void homeWidgets?.openGallery()} />}
         <Line title={t("Settings")} icon="settings" onPress={() => router.push("/settings")} />
         <Line title={t("Alerts and sounds")} icon="sound" onPress={() => router.push("/alerts")} />
       </View>

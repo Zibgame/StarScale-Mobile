@@ -1,0 +1,6 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  android:minWidth="250dp" android:minHeight="250dp" android:targetCellWidth="4" android:targetCellHeight="4"
+  android:minResizeWidth="250dp" android:minResizeHeight="220dp" android:resizeMode="horizontal|vertical"
+  android:updatePeriodMillis="0" android:widgetCategory="home_screen"
+  android:initialLayout="@layout/widget_scene" android:previewImage="@drawable/widget_preview_large"
+  android:description="@string/widget_about" android:configure="app.starscale.widgets.GalleryActivity" android:widgetFeatures="reconfigurable|configuration_optional" />
