@@ -1,0 +1,4 @@
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false">
+  <translate android:fromXDelta="0%" android:toXDelta="-400%" android:fromYDelta="0" android:toYDelta="0" android:duration="3360" android:interpolator="@anim/widget_under_x12" android:repeatCount="infinite" android:repeatMode="restart" />
+  <translate android:fromXDelta="0" android:toXDelta="0" android:fromYDelta="0%" android:toYDelta="-100%" android:duration="3360" android:interpolator="@anim/widget_under_y12" android:repeatCount="infinite" android:repeatMode="restart" />
+</set>
