@@ -61,7 +61,7 @@ object Scene {
     val folder = File(Shelf.root(context), "films/$id.new")
     id to Studio.Job("$id-${System.nanoTime()}", order.put("id", "").put("data", data), folder).also { job -> order.put("id", job.id).put("mark", mark) }
   }
-  private const val VERSION = 2
+  private const val VERSION = 3
 
   /** A finished film takes the place of the one before. */
   fun keep(context: Context, id: Int, job: Studio.Job) {

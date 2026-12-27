@@ -104,6 +104,8 @@ window.WORDS = {
   g1: ["First sale", "Première vente", "Primera venta", "Erster Verkauf", "Prima vendita", "Primeira venda"],
   g1s: ["1st sale", "1re vente", "1.ª venta", "1. Verkauf", "1ª vendita", "1ª venda"],
   g2: ["Goal of the day", "Objectif du jour", "Objetivo del día", "Tagesziel", "Obiettivo del giorno", "Meta do dia"],
+  g2b: ["Better than usual", "Mieux que d'habitude", "Mejor que de costumbre", "Besser als sonst", "Meglio del solito", "Melhor que o normal"],
+  g2c: ["Good day", "Bon jour", "Buen día", "Guter Tag", "Buona giornata", "Bom dia"],
   g3: ["Record beaten", "Record battu", "Récord batido", "Rekord gebrochen", "Record battuto", "Recorde batido"],
   allOn: ["everything is on.", "tout est allumé.", "todo encendido.", "alles leuchtet.", "tutto acceso.", "tudo aceso."],
   coming: ["it will come.", "ça va venir.", "ya llegará.", "das kommt noch.", "arriverà.", "vai chegar."],
