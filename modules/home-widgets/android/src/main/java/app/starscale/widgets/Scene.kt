@@ -58,6 +58,9 @@ object Scene {
   private fun budget(context: Context): Long { val metrics = context.resources.displayMetrics; return (metrics.widthPixels.toLong() * metrics.heightPixels * 4 * 1.5 * 0.95).toLong() }
   private fun still(context: Context) = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
+  /** The day of the figures, by the clock of the phone: those of another day are never shown as today's. */
+  private fun today() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+
   /** The films to make again: only the widgets whose figures, look or size changed. */
   fun orders(context: Context, ids: IntArray, figures: (String) -> JSONObject?, force: Boolean): List<Pair<Int, Studio.Job>> = ids.toList().mapNotNull { id ->
     val look = Shelf.look(context, id) ?: return@mapNotNull null
@@ -65,7 +68,7 @@ object Scene {
     val (w, h, scale) = box(context, id)
     val most = most(w, h, clear(context, id))
     val order = JSONObject().put("kind", look.kind).put("box", org.json.JSONArray(listOf(w, h))).put("k", scale).put("theme", look.theme).put("pal", look.pal ?: JSONObject.NULL).put("hide", look.hide)
-      .put("rest", if (still(context)) 1 else if (clear(context, id)) SOME else if (look.kind in SLOW) FEW else most).put("enter", if (still(context)) 0 else most).put("language", Shelf.language(context)).put("one", look.kind in OPENS)
+      .put("rest", if (still(context)) 1 else if (clear(context, id)) SOME else if (look.kind in SLOW) FEW else most).put("enter", if (still(context)) 0 else most).put("language", Shelf.language(context)).put("one", look.kind in OPENS).put("old", data.optJSONObject("today")?.optString("date")?.let { it != today() } ?: false)
     if (Build.VERSION.SDK_INT < 31) order.put("round", 22)
     if (look.theme == "tel") Shelf.paint(context)?.let { order.put("tel", it) }
     // The moment of the reading is not a change by itself, except for the weather, which looks at the time of day.
@@ -75,7 +78,7 @@ object Scene {
     val folder = File(Shelf.root(context), "films/$id.new")
     id to Studio.Job("$id-${System.nanoTime()}", order.put("id", "").put("data", data), folder) { arrive(context, id, folder) }.also { job -> order.put("id", job.id).put("mark", mark) }
   }
-  private const val VERSION = 7
+  private const val VERSION = 8
   /** What only some widgets draw: when it changes, the others keep their film. */
   private val SPECIAL = mapOf("total" to setOf("sommet", "definition"), "biggest" to setOf("piece", "gravite"), "reviews" to setOf("avis"), "last" to setOf("fil"))
   private val INSIGHT = mapOf("forecast" to setOf("prevision", "sisyphe"), "hours" to setOf("rythme", "meteo"), "weekday" to setOf("rythme"), "places" to setOf("monde"), "countries" to setOf("monde"), "star" to setOf("star"), "months" to setOf("dessus"), "record" to setOf("record", "boutons"), "usual" to setOf("jour", "meteo", "boutons"))

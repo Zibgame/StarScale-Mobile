@@ -51,6 +51,7 @@ class WidgetSignals : BroadcastReceiver() {
             val length = Scene.play(context, id, next)
             Thread.sleep(length); if (turns[id] != turn) return@execute
             Scene.rest(context, id)
+            Shelf.look(context, id)?.let { if (Shelf.age(context, it.shop) > 10 * 60_000) WidgetJobs.now(context, quiet = true) }
             // An amount that was hidden does not stay in sight.
             val look = Shelf.look(context, id)
             if (next != 0 && look != null && (look.hide || look.kind in SECRET)) { WidgetJobs.hide(context, id); Thread.sleep(6_000); if (turns[id] == turn && Shelf.state(context, id) == next) { Shelf.state(context, id, 0); Scene.rest(context, id) } }
@@ -82,7 +83,7 @@ class WidgetJobs : JobService() {
 
   companion object {
     private val hands = Executors.newSingleThreadExecutor()
-    private const val HALF_HOUR = 71_001; private const val NOW = 71_002; private const val HIDE = 72_000
+    private const val HALF_HOUR = 71_001; private const val NOW = 71_002; private const val RETRY = 71_003; private const val HIDE = 72_000
     private fun jobs(context: Context) = context.getSystemService(JobScheduler::class.java)
     private fun info(context: Context, id: Int) = JobInfo.Builder(id, ComponentName(context, WidgetJobs::class.java))
 
@@ -95,9 +96,25 @@ class WidgetJobs : JobService() {
       jobs(context).schedule(job.build())
     }
     fun hide(context: Context, id: Int) { jobs(context).schedule(info(context, HIDE + id % 1000).setMinimumLatency(9_000).setOverrideDeadline(12_000).setExtras(android.os.PersistableBundle().apply { putInt("hide", id) }).build()) }
-    fun stop(context: Context) { jobs(context).cancel(HALF_HOUR) }
+    fun stop(context: Context) { jobs(context).cancel(HALF_HOUR); jobs(context).cancel(RETRY) }
+
+    /** The server or the network did not answer: tried again when there is a network, after 1, 2, 5, 10, 20, then every 30 minutes, until it does. */
+    private fun again(context: Context) {
+      val tries = Shelf.tries(context); val wait = listOf(1, 2, 5, 10, 20).getOrElse(tries) { 30 } * 60_000L
+      Shelf.tries(context, tries + 1)
+      jobs(context).schedule(info(context, RETRY).setMinimumLatency(wait).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setExtras(android.os.PersistableBundle().apply { putInt("fresh", 1) }).build())
+      Log.i("StarScaleWidgets", "no answer: again in ${wait / 60_000} min")
+    }
 
     @Synchronized fun refresh(context: Context, fresh: Boolean) {
+      if (Shelf.ids(context).isEmpty()) return
+      keepFresh(context)
+      Shelf.missed = false
+      film(context, fresh)
+      if (Shelf.missed) again(context) else if (Shelf.tries(context) != 0) { Shelf.tries(context, 0); jobs(context).cancel(RETRY) }
+    }
+
+    private fun film(context: Context, fresh: Boolean) {
       val ids = Shelf.ids(context)
       if (ids.isEmpty()) return
       // A widget placed before the account was known takes the shop of the app.

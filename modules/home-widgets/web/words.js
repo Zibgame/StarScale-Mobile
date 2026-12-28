@@ -122,6 +122,7 @@ window.WORDS = {
   noData: ["A few more sales and it lights up", "Encore quelques ventes et il s'allume", "Unas ventas más y se enciende", "Noch ein paar Verkäufe, dann leuchtet es", "Ancora qualche vendita e si accende", "Mais algumas vendas e acende"],
   noReview: ["Your next review will be here", "Ton prochain avis sera ici", "Tu próxima opinión estará aquí", "Hier steht deine nächste Bewertung", "La prossima recensione sarà qui", "Sua próxima avaliação ficará aqui"],
   noProfit: ["Profit is not ready yet", "Le bénéfice n'est pas encore prêt", "El beneficio aún no está listo", "Der Gewinn ist noch nicht bereit", "L'utile non è ancora pronto", "O lucro ainda não está pronto"],
+  waiting: ["Today's figures are on their way", "Les chiffres du jour arrivent", "Las cifras de hoy están en camino", "Die Zahlen von heute kommen gleich", "I dati di oggi stanno arrivando", "Os números de hoje estão a caminho"],
   signIn: ["Open StarScale to connect", "Ouvre StarScale pour te connecter", "Abre StarScale para conectar", "Öffne StarScale zum Verbinden", "Apri StarScale per collegarti", "Abra o StarScale para conectar"],
   notShop: ["This shop is not connected", "Cette boutique n'est pas connectée", "Esta tienda no está conectada", "Dieser Shop ist nicht verbunden", "Questo negozio non è collegato", "Esta loja não está conectada"],
 };

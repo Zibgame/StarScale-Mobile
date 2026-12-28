@@ -103,8 +103,14 @@ object Shelf {
   fun read(context: Context, shop: String, age: Long = 0): JSONObject? = if (age > 0 && System.currentTimeMillis() - file(context, shop).lastModified() < age) kept(context, shop) else try {
     ask(context, "/api/mobile/v1/widget?shop=${URLEncoder.encode(shop, "UTF-8")}&tz=${URLEncoder.encode(TimeZone.getDefault().id, "UTF-8")}").also { fresh -> file(context, shop).apply { parentFile?.mkdirs() }.writeText(fresh.toString()) }
   } catch (error: Refused) {
-    when (error.status) { 401 -> { forget(context); null } else -> kept(context, shop) }
-  } catch (error: Exception) { kept(context, shop) }
+    when (error.status) { 401 -> { forget(context); null } else -> { missed = true; kept(context, shop) } }
+  } catch (error: Exception) { missed = true; kept(context, shop) }
+  /** A reading failed since this was last put down: WidgetJobs tries again. */
+  @Volatile var missed = false
+  fun tries(context: Context) = prefs(context).getInt("tries", 0)
+  fun tries(context: Context, count: Int) { prefs(context).edit().putInt("tries", count).apply() }
+  /** How old the figures of a shop are, in milliseconds. */
+  fun age(context: Context, shop: String) = System.currentTimeMillis() - file(context, shop).lastModified()
 
   fun dark(context: Context) = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
   /** The phone's own colours (Android 12 and later), as the "phone colours" style wears them. */

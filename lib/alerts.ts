@@ -189,6 +189,8 @@ export function listenForAlerts() {
   Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) });
   const received = Notifications.addNotificationReceivedListener((notification) => {
     const content = notification.request.content;
+    // A silent signal for the widgets (it has no words) is not an alert.
+    if (!content.title && !content.body) return;
     const kind = (content.data?.kind as Entry["kind"]) ?? "test";
     void remember({ id: notification.request.identifier, kind, title: content.title ?? "", body: content.body ?? "", at: Date.now(), ...(typeof content.data?.store === "string" ? { store: content.data.store } : {}), ...(typeof content.data?.run === "string" ? { run: content.data.run } : {}) });
   });
