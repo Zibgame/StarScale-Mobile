@@ -38,7 +38,7 @@ export function AmountSheet({ visible, shop, preview, onClose, onChosen }: { vis
   return (
     <Sheet visible={visible} title={t("Amount shown")} onClose={onClose}>
       <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
-        {data ? <NoticePreview still design={settings.notice} data={shownAs(data, chosen)} open={open} dark={dark} part="color" onPart={() => setOpen(!open)} /> : null}
+        {data ? <NoticePreview still design={settings.notice} data={shownAs(data, chosen, settings.notice.title)} open={open} dark={dark} part="color" onPart={() => setOpen(!open)} /> : null}
         {shop ? row("like", t("Like the others"), null, !own, () => choose(undefined)) : null}
         {AMOUNT_CHOICES.map((amount) => row(amount, t(amountNames[amount]), t(amountHelp[amount]), shop ? own === amount : chosen === amount, () => choose(amount)))}
         {chosen === "profit" && (sample?.noCost ?? false) ? (

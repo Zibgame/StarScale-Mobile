@@ -1,5 +1,6 @@
 // The sounds of alerts on THIS phone: the files installed on it, and what one shop was given of its own. What rings for every shop is a
 // setting of the account (lib/prefs.tsx). Both are told to the server, which chooses the Android channel of each push.
+import { written } from "@/lib/notice";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { requireOptionalNativeModule } from "expo";
 import { useSyncExternalStore } from "react";
@@ -37,8 +38,8 @@ export function useAlertPrefs() {
 /** One shop may have its own on this phone; for the others it is a setting of the account, the same as on the site. */
 export const amountFor = (at: AlertPrefs, settings: AppSettings, shop: string | undefined): AmountChoice => (shop && at.shops[shop]?.amount) || settings.saleAmount;
 /** The sample sale of the designer with the amount this phone asked for. */
-export const shownAs = <T extends { parts: { amount: string }; amounts?: Record<AmountChoice, { amount: string }> }>(data: T, choice: AmountChoice): T =>
-  (data.amounts ? { ...data, parts: { ...data.parts, amount: data.amounts[choice].amount } } : data);
+export const shownAs = <T extends { parts: { amount: string }; amounts?: Record<AmountChoice, { amount: string; noCost?: boolean }> }>(data: T, choice: AmountChoice, title: readonly string[]): T =>
+  (data.amounts ? { ...data, parts: { ...data.parts, amount: written(data.amounts[choice].amount, title, data.amounts[choice].noCost) } } : data);
 
 /** 1 when this build draws the designed notifications itself (logo, pictures). Older builds receive an ordinary one with the designed words. */
 export const drawsNotices = (() => { try { return requireOptionalNativeModule<{ noticeVersion?: () => number }>("StarScaleAlertSounds")?.noticeVersion?.() ?? 0; } catch { return 0; } })();
