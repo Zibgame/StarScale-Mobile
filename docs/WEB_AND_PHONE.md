@@ -38,6 +38,7 @@ Kept up to date with each feature. "Phone" is this app, version 2 (23/12/2026). 
 | | Buy, change plan | no | site: store rules, no payment in the app |
 | Alerts | Per event and per shop, sound, vibration, quiet hours | yes | Settings → Alerts |
 | | Design of the sale notification: words, logo, pictures, colour, test | yes | Settings → Sale notification |
+| | Amount shown in the sale notification: paid, after Etsy fees, or profit (estimates) | no, per phone | Settings → Alerts and sounds → Amount shown |
 | Assistant | ChatGPT / Claude change the app's look and alerts | yes | Settings → Assistant |
 | Shops | Switch | yes | top of the pages |
 | | Connect Etsy, proxies, team, roles | no | site |

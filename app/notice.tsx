@@ -6,7 +6,7 @@ import { AppMark, flagUrl, NoticePreview, PARTS, Shot, type NoticeData, type Par
 import { Icon } from "@/components/icons";
 import { Order } from "@/components/order";
 import { BackBar, Body, Bones, Button, Choice, Failure, Row, Tap } from "@/components/ui";
-import { drawsNotices, syncAlertPrefs } from "@/lib/alertPrefs";
+import { amountFor, drawsNotices, shownAs, syncAlertPrefs, useAlertPrefs } from "@/lib/alertPrefs";
 import { api, type ApiError } from "@/lib/api";
 import { NOTICE_COLORS, STYLES, styleOf, usesPhoto, type Style } from "@/lib/notice";
 import { font, usePrefs } from "@/lib/prefs";
@@ -24,6 +24,7 @@ export default function Designer() {
   const { shop } = useShops();
   const insets = useSafeAreaInsets();
   const design = settings.notice;
+  const { prefs } = useAlertPrefs();
   const state = useData<NoticeData>(shop ? `${PATH}?shop=${shop.id}${usesPhoto(design) ? "&photo=1" : ""}` : null);
   // The photo asks for another reading: what was known stays on screen meanwhile.
   const [last, setLast] = useState<{ shop: string; data: NoticeData } | null>(null);
@@ -116,7 +117,7 @@ export default function Designer() {
       </View> : undefined} />
       {!data ? <View style={{ padding: 20 }}>{state.error ? <Failure error={state.error} retry={() => void state.refresh()} /> : <Bones rows={4} />}</View> : (
         <>
-          <NoticePreview design={design} data={data} open={open} dark={dark} part={part} onPart={show} />
+          <NoticePreview design={design} data={shownAs(data, amountFor(prefs, shop?.id))} open={open} dark={dark} part={part} onPart={show} />
           <View accessibilityRole="tablist" style={{ flexDirection: "row", borderBottomWidth: 1, borderColor: colors.rule, paddingHorizontal: 8 }}>
             {PARTS.map((name) => <Tap key={name} role="tab" state={{ selected: part === name }} onPress={() => show(name)} style={{ flexGrow: 1, minHeight: 50, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, borderBottomWidth: 3, borderColor: part === name ? colors.blue : "transparent" }}><Text numberOfLines={1} style={{ color: part === name ? colors.ink : colors.muted, fontFamily: font.bold, fontSize: 13.5 }}>{t(partNames[name])}</Text></Tap>)}
           </View>

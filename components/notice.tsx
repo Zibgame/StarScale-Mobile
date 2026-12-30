@@ -12,7 +12,7 @@ import { partNames } from "@/lib/settings-words";
 
 export const PARTS = ["logo", "title", "body", "right", "big", "color"] as const;
 export type Part = (typeof PARTS)[number];
-export type NoticeData = { parts: Parts; items: number; country: string | null; shop: string | null; photo: string | null; images: { id: string; url: string }[]; usual: string | null; phones: number; ready: number };
+export type NoticeData = { parts: Parts; items: number; country: string | null; shop: string | null; photo: string | null; images: { id: string; url: string }[]; amounts?: Record<"paid" | "received" | "profit", { amount: string; noCost: boolean }>; usual: string | null; phones: number; ready: number };
 
 export const flagUrl = (country: string | null) => `https://starscale.app/dashboard/flags/${(country ?? "FR").toLowerCase()}.png`;
 export function Shot({ uri, width, height = width, round = 0 }: { uri: string | null; width: number | "100%"; height?: number | "100%"; round?: number }) {
@@ -22,7 +22,7 @@ export function AppMark({ size }: { size: number }) {
   return <View style={{ width: size, height: size, borderRadius: size * 0.36, backgroundColor: "#050B28", alignItems: "center", justifyContent: "center" }}><Symbol size={size * 0.62} /></View>;
 }
 
-export function NoticePreview({ design, data, open, dark, part, onPart }: { design: Notice; data: NoticeData; open: boolean; dark: boolean; part: Part; onPart: (part: Part) => void }) {
+export function NoticePreview({ design, data, open, dark, part, onPart, still }: { design: Notice; data: NoticeData; open: boolean; dark: boolean; part: Part; onPart: (part: Part) => void; /** Only shown: no empty place to fill. */ still?: boolean }) {
   const { t } = usePrefs();
   const fields = fieldsOf(design, data.items), parts = { ...data.parts, words: design.words.trim() };
   const pick = (what: string, image: string | null) => (what === "flag" ? flagUrl(data.country) : what === "image" ? data.images.find((one) => one.id === image)?.url ?? null : data.photo);
@@ -48,11 +48,11 @@ export function NoticePreview({ design, data, open, dark, part, onPart }: { desi
             </View>
             {!(open && places.talk && places.big) && text}
           </View>
-          {!(open && places.talk) && zone(places.right ?? "right", 11, !places.right && !usual ? <View style={{ ...dashed, width: 40, height: 40, borderRadius: 8, opacity: 0.6 }}><Text style={{ color: soft, fontSize: 18 }}>+</Text></View> : <Shot uri={shot(places.right)} width={40} round={8} />)}
+          {!(open && places.talk) && !(still && !places.right && !usual) && zone(places.right ?? "right", 11, !places.right && !usual ? <View style={{ ...dashed, width: 40, height: 40, borderRadius: 8, opacity: 0.6 }}><Text style={{ color: soft, fontSize: 18 }}>+</Text></View> : <Shot uri={shot(places.right)} width={40} round={8} />)}
           <View style={{ alignSelf: open ? "flex-start" : "center", paddingTop: open ? 3 : 0 }}><Icon name={open ? "up" : "down"} color={soft} size={15} /></View>
         </View>
         {open && <View style={{ marginTop: 6, marginLeft: 58, marginRight: 22 }}>
-          {zone(places.big ?? "big", 16, !places.big && !usual ? <View style={{ ...dashed, height: 48, borderRadius: 14, opacity: 0.7 }}><Text style={{ color: soft, fontFamily: font.medium, fontSize: 14 }}>+ {t("Large picture")}</Text></View> : places.talk ? <Shot uri={shot(places.big)} width={96} round={10} /> : <View style={{ height: 190 }}><Shot uri={shot(places.big)} width="100%" height="100%" round={14} /></View>, !places.talk || !places.big)}
+          {!(still && !places.big && !usual) && zone(places.big ?? "big", 16, !places.big && !usual ? <View style={{ ...dashed, height: 48, borderRadius: 14, opacity: 0.7 }}><Text style={{ color: soft, fontFamily: font.medium, fontSize: 14 }}>+ {t("Large picture")}</Text></View> : places.talk ? <Shot uri={shot(places.big)} width={96} round={10} /> : <View style={{ height: 190 }}><Shot uri={shot(places.big)} width="100%" height="100%" round={14} /></View>, !places.talk || !places.big)}
           {places.talk && places.big ? text : null}
         </View>}
       </View>

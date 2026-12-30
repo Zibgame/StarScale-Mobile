@@ -10,8 +10,11 @@ export const tones = BUILT_IN;
 export type Tone = (typeof tones)[number] | "custom" | `srv:${string}`;
 export type CustomTone = { id: string; uri: string; name: string };
 export type Kind = "sale" | "tracking";
+/** Which amount the notification of a sale shows: the server works it out, see its lib/sale-amount.ts. */
+export const AMOUNT_CHOICES = ["paid", "received", "profit"] as const;
+export type AmountChoice = (typeof AMOUNT_CHOICES)[number];
 type Installed = Record<string, CustomTone & { version: number }>;
-export type AlertPrefs = { shops: Record<string, Partial<Record<Kind, boolean>> & { tones?: Partial<Record<Kind, Tone>> }>; customTone?: CustomTone; installed?: Installed; /** By sound as its channels name it: the files holding 2, 3, 4 and 5 rings, for an order of several articles. */ chords?: Record<string, string[]> };
+export type AlertPrefs = { shops: Record<string, Partial<Record<Kind, boolean>> & { tones?: Partial<Record<Kind, Tone>>; amount?: AmountChoice }>; amount?: AmountChoice; customTone?: CustomTone; installed?: Installed; /** By sound as its channels name it: the files holding 2, 3, 4 and 5 rings, for an order of several articles. */ chords?: Record<string, string[]> };
 /** What the versions before the settings of the account kept here too. */
 type Old = AlertPrefs & { enabled?: Record<Kind, boolean>; sounds?: Record<Kind, string>; vibrate?: Record<Kind, boolean> };
 
@@ -34,6 +37,11 @@ export function useAlertPrefs() {
   return { prefs: now, update: updateAlertPrefs };
 }
 
+export const amountFor = (at: AlertPrefs, shop: string | undefined): AmountChoice => (shop && at.shops[shop]?.amount) || at.amount || "paid";
+/** The sample sale of the designer with the amount this phone asked for. */
+export const shownAs = <T extends { parts: { amount: string }; amounts?: Record<AmountChoice, { amount: string }> }>(data: T, choice: AmountChoice): T =>
+  (data.amounts ? { ...data, parts: { ...data.parts, amount: data.amounts[choice].amount } } : data);
+
 /** 1 when this build draws the designed notifications itself (logo, pictures). Older builds receive an ordinary one with the designed words. */
 export const drawsNotices = (() => { try { return requireOptionalNativeModule<{ noticeVersion?: () => number }>("StarScaleAlertSounds")?.noticeVersion?.() ?? 0; } catch { return 0; } })();
 
@@ -55,7 +63,7 @@ export async function syncAlertPrefs(settings: AppSettings) {
   if (!hasToken()) return;
   const now = await readAlertPrefs(), line = <T,>(of: (kind: Alert) => T) => ({ sale: of("sale"), tracking: of("tracking") });
   await api("/api/mobile/v1/device", { method: "PUT", body: { prefs: {
-    shops: now.shops, lang: settings.language, sounds: line((kind) => toneOf(now, settings.alerts[kind].sound)), vibrate: line((kind) => settings.alerts[kind].vibrate), enabled: line((kind) => settings.alerts[kind].on),
+    shops: now.shops, amount: now.amount ?? "paid", lang: settings.language, sounds: line((kind) => toneOf(now, settings.alerts[kind].sound)), vibrate: line((kind) => settings.alerts[kind].vibrate), enabled: line((kind) => settings.alerts[kind].on),
     customToneId: now.customTone?.id, installed: Object.fromEntries(Object.entries(now.installed ?? {}).map(([key, value]) => [key, value.id])), chords: now.chords ?? {}, ...(drawsNotices ? { notice: drawsNotices } : {}),
   } } }).catch(() => undefined);
 }

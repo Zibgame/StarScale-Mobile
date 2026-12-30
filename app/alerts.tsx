@@ -1,10 +1,11 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, ScrollView, Text, View } from "react-native";
+import { amountNames, AmountSheet } from "@/components/amount";
 import { Icon } from "@/components/icons";
 import { Body, Button, Choice, Head, Line, Page, Row, Sheet, Tap, Title, Toggle } from "@/components/ui";
 import { canImportTone, enablePush, importTone, installServerTone, preview, readySounds, testLocal } from "@/lib/alerts";
-import { customFor, toneOf, useAlertPrefs, type Kind, type Tone } from "@/lib/alertPrefs";
+import { amountFor, customFor, toneOf, useAlertPrefs, type Kind, type Tone } from "@/lib/alertPrefs";
 import { font, usePrefs } from "@/lib/prefs";
 import { ALERTS, BUILT_IN, EXTRA_SOUNDS, type Alert } from "@/lib/settings-rules";
 import { alertNames, soundNames } from "@/lib/settings-words";
@@ -21,7 +22,7 @@ export default function Alerts() {
   const { shops } = useShops();
   const router = useRouter();
   const { prefs, update } = useAlertPrefs();
-  const [push, setPush] = useState<"unknown" | "ok" | "denied" | "unavailable">("unknown"), [message, setMessage] = useState(""), [choosing, setChoosing] = useState<For | null>(null), [scope, setScope] = useState("all");
+  const [push, setPush] = useState<"unknown" | "ok" | "denied" | "unavailable">("unknown"), [message, setMessage] = useState(""), [choosing, setChoosing] = useState<For | null>(null), [scope, setScope] = useState("all"), [amounts, setAmounts] = useState(false);
   useEffect(() => { void enablePush().then(setPush); }, []);
   const catalog = useData<{ tones: { id: string; name: string; key: string | null; ext: string | null; version: number }[] }>("/api/mobile/v1/tones");
   // The names, additions and removals of the control room, then the sounds that came with this version.
@@ -85,6 +86,7 @@ export default function Alerts() {
           <View key={alert} style={{ borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.card, paddingHorizontal: 16 }}>
             <Line first title={t(alertNames[alert])} right={<Toggle label={t(alertNames[alert])} value={on} onChange={(next) => set({ [`alerts.${alert}.on`]: next })} />} />
             {on && <Line title={t("Sound")} value={nameOf(sound)} tone={colors.blue} onPress={() => { setMessage(""); setChoosing({ alert }); }} />}
+            {on && alert === "sale" && <Line title={t("Amount shown")} value={t(amountNames[amountFor(prefs, undefined)])} tone={colors.blue} onPress={() => setAmounts(true)} />}
             {on && alert === "sale" && <Line title={t("Appearance")} value={t("Customise")} tone={colors.blue} onPress={() => router.push("/notice")} />}
             {on && <Line title={t("Vibration")} right={<Toggle label={`${t(alertNames[alert])}, ${t("Vibration")}`} value={vibrate} onChange={(next) => set({ [`alerts.${alert}.vibrate`]: next })} />} />}
           </View>
@@ -95,6 +97,7 @@ export default function Alerts() {
         return (
           <View key={alert} style={{ borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.card, paddingHorizontal: 16 }}>
             <Line first title={t(alertNames[alert])} text={settings.alerts[alert].on ? null : t("Off for all shops")} right={settings.alerts[alert].on ? <Toggle label={`${shop.name}, ${t(alertNames[alert])}`} value={on} onChange={(next) => setShop(shop.id, { [alert]: next })} /> : <View />} />
+            {on && alert === "sale" && <Line title={t("Amount shown")} value={mine?.amount ? t(amountNames[mine.amount]) : t("Like the others")} tone={colors.blue} onPress={() => setAmounts(true)} />}
             {on && <Line title={t("Sound")} value={tone ? nameOf(Object.entries(EXTRA_SOUNDS).find(([, one]) => tone === `srv:${one.id}`)?.[0] ?? tone) : t("Like the others")} tone={colors.blue} onPress={() => { setMessage(""); setChoosing({ alert, shop: shop.id }); }} />}
           </View>
         );
@@ -110,6 +113,7 @@ export default function Alerts() {
         </View></>}
       </>}
       {message && !choosing ? <Body>{message}</Body> : null}
+      <AmountSheet visible={amounts} shop={shop?.id} preview={(shop ?? shops[0])?.id} onClose={() => setAmounts(false)} onChosen={() => void readySounds(settings)} />
       <Sheet visible={choosing !== null} title={choosing ? t(alertNames[choosing.alert]) : ""} onClose={() => setChoosing(null)}>
         <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {choosing?.shop && <Choice label={t("Like the others")} on={!own} onPress={() => setShop(choosing.shop!, { tones: { ...prefs.shops[choosing.shop!]?.tones, [choosing.alert]: undefined } })} />}
