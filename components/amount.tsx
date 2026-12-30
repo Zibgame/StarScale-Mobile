@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Linking, ScrollView, Text, View } from "react-native";
 import { NoticePreview, type NoticeData } from "@/components/notice";
 import { Body, Button, Sheet, Tap } from "@/components/ui";
-import { AMOUNT_CHOICES, amountFor, shownAs, useAlertPrefs, type AmountChoice } from "@/lib/alertPrefs";
+import { amountFor, shownAs, useAlertPrefs } from "@/lib/alertPrefs";
+import { AMOUNT_CHOICES, type AmountChoice } from "@/lib/settings-rules";
 import { font, usePrefs } from "@/lib/prefs";
 import { useData } from "@/lib/useData";
 
@@ -16,14 +17,15 @@ const amountHelp: Record<AmountChoice, string> = {
 
 /** `shop`: the choice of one shop on this phone; without it, of all of them. */
 export function AmountSheet({ visible, shop, preview, onClose, onChosen }: { visible: boolean; shop?: string; /** The shop whose last sale is shown. */ preview?: string; onClose: () => void; onChosen: () => void }) {
-  const { t, colors, settings, buzz, dark } = usePrefs();
+  const { t, colors, settings, set, buzz, dark } = usePrefs();
   const { prefs, update } = useAlertPrefs();
   const [open, setOpen] = useState(false);
   const { data } = useData<NoticeData>(visible && preview ? `/api/mobile/v1/notice?shop=${preview}` : null);
-  const own = shop ? prefs.shops[shop]?.amount : undefined, chosen = amountFor(prefs, shop);
+  const own = shop ? prefs.shops[shop]?.amount : undefined, chosen = amountFor(prefs, settings, shop);
   const choose = (amount: AmountChoice | undefined) => {
     buzz("tick");
-    update((before) => (shop ? { ...before, shops: { ...before.shops, [shop]: { ...before.shops[shop], amount } } } : { ...before, amount }));
+    if (!shop) return void set({ saleAmount: amount! });
+    update((before) => ({ ...before, shops: { ...before.shops, [shop]: { ...before.shops[shop], amount } } }));
     onChosen();
   };
   const row = (key: string, name: string, help: string | null, on: boolean, onPress: () => void) => (

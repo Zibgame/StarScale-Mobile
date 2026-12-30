@@ -4,17 +4,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { requireOptionalNativeModule } from "expo";
 import { useSyncExternalStore } from "react";
 import { api, hasToken } from "./api";
-import { BUILT_IN, EXTRA_SOUNDS, type Alert, type AppSettings, type ExtraSound } from "./settings-rules";
+import { BUILT_IN, EXTRA_SOUNDS, type AmountChoice, type Alert, type AppSettings, type ExtraSound } from "./settings-rules";
 
 export const tones = BUILT_IN;
 export type Tone = (typeof tones)[number] | "custom" | `srv:${string}`;
 export type CustomTone = { id: string; uri: string; name: string };
 export type Kind = "sale" | "tracking";
-/** Which amount the notification of a sale shows: the server works it out, see its lib/sale-amount.ts. */
-export const AMOUNT_CHOICES = ["paid", "received", "profit"] as const;
-export type AmountChoice = (typeof AMOUNT_CHOICES)[number];
 type Installed = Record<string, CustomTone & { version: number }>;
-export type AlertPrefs = { shops: Record<string, Partial<Record<Kind, boolean>> & { tones?: Partial<Record<Kind, Tone>>; amount?: AmountChoice }>; amount?: AmountChoice; customTone?: CustomTone; installed?: Installed; /** By sound as its channels name it: the files holding 2, 3, 4 and 5 rings, for an order of several articles. */ chords?: Record<string, string[]> };
+export type AlertPrefs = { shops: Record<string, Partial<Record<Kind, boolean>> & { tones?: Partial<Record<Kind, Tone>>; amount?: AmountChoice }>; customTone?: CustomTone; installed?: Installed; /** By sound as its channels name it: the files holding 2, 3, 4 and 5 rings, for an order of several articles. */ chords?: Record<string, string[]> };
 /** What the versions before the settings of the account kept here too. */
 type Old = AlertPrefs & { enabled?: Record<Kind, boolean>; sounds?: Record<Kind, string>; vibrate?: Record<Kind, boolean> };
 
@@ -37,7 +34,8 @@ export function useAlertPrefs() {
   return { prefs: now, update: updateAlertPrefs };
 }
 
-export const amountFor = (at: AlertPrefs, shop: string | undefined): AmountChoice => (shop && at.shops[shop]?.amount) || at.amount || "paid";
+/** One shop may have its own on this phone; for the others it is a setting of the account, the same as on the site. */
+export const amountFor = (at: AlertPrefs, settings: AppSettings, shop: string | undefined): AmountChoice => (shop && at.shops[shop]?.amount) || settings.saleAmount;
 /** The sample sale of the designer with the amount this phone asked for. */
 export const shownAs = <T extends { parts: { amount: string }; amounts?: Record<AmountChoice, { amount: string }> }>(data: T, choice: AmountChoice): T =>
   (data.amounts ? { ...data, parts: { ...data.parts, amount: data.amounts[choice].amount } } : data);
@@ -63,7 +61,7 @@ export async function syncAlertPrefs(settings: AppSettings) {
   if (!hasToken()) return;
   const now = await readAlertPrefs(), line = <T,>(of: (kind: Alert) => T) => ({ sale: of("sale"), tracking: of("tracking") });
   await api("/api/mobile/v1/device", { method: "PUT", body: { prefs: {
-    shops: now.shops, amount: now.amount ?? "paid", lang: settings.language, sounds: line((kind) => toneOf(now, settings.alerts[kind].sound)), vibrate: line((kind) => settings.alerts[kind].vibrate), enabled: line((kind) => settings.alerts[kind].on),
+    shops: now.shops, lang: settings.language, sounds: line((kind) => toneOf(now, settings.alerts[kind].sound)), vibrate: line((kind) => settings.alerts[kind].vibrate), enabled: line((kind) => settings.alerts[kind].on),
     customToneId: now.customTone?.id, installed: Object.fromEntries(Object.entries(now.installed ?? {}).map(([key, value]) => [key, value.id])), chords: now.chords ?? {}, ...(drawsNotices ? { notice: drawsNotices } : {}),
   } } }).catch(() => undefined);
 }
