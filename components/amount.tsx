@@ -11,8 +11,8 @@ import { useData } from "@/lib/useData";
 export const amountNames: Record<AmountChoice, string> = { paid: "What the buyer paid", received: "What Etsy leaves you", profit: "Your profit" };
 const amountHelp: Record<AmountChoice, string> = {
   paid: "The total of the order.",
-  received: "After Etsy’s fees. It is an estimate (≈) from your shop’s own rates: Etsy writes the fees after the sale, and Offsite Ads are not counted.",
-  profit: "After Etsy’s fees and your product cost, an estimate (≈). If a product has no cost, the alert shows what Etsy leaves you.",
+  received: "After Etsy’s fees. It is an estimate from your shop’s own rates: Etsy writes the fees after the sale, and Offsite Ads are not counted.",
+  profit: "After Etsy’s fees and your product cost, an estimate. If a product has no cost, the alert shows what Etsy leaves you.",
 };
 
 /** `shop`: the choice of one shop on this phone; without it, of all of them. */
@@ -38,7 +38,7 @@ export function AmountSheet({ visible, shop, preview, onClose, onChosen }: { vis
   return (
     <Sheet visible={visible} title={t("Amount shown")} onClose={onClose}>
       <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
-        {data ? <NoticePreview still design={settings.notice} data={shownAs(data, chosen, settings.notice.title)} open={open} dark={dark} part="color" onPart={() => setOpen(!open)} /> : null}
+        {data ? <NoticePreview still design={settings.notice} data={shownAs(data, chosen, settings.notice.title, settings.saleDot)} open={open} dark={dark} part="color" onPart={() => setOpen(!open)} /> : null}
         {shop ? row("like", t("Like the others"), null, !own, () => choose(undefined)) : null}
         {AMOUNT_CHOICES.map((amount) => row(amount, t(amountNames[amount]), t(amountHelp[amount]), shop ? own === amount : chosen === amount, () => choose(amount)))}
         {chosen === "profit" && (sample?.noCost ?? false) ? (

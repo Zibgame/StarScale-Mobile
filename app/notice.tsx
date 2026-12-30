@@ -117,7 +117,7 @@ export default function Designer() {
       </View> : undefined} />
       {!data ? <View style={{ padding: 20 }}>{state.error ? <Failure error={state.error} retry={() => void state.refresh()} /> : <Bones rows={4} />}</View> : (
         <>
-          <NoticePreview design={design} data={shownAs(data, amountFor(prefs, settings, shop?.id), design.title)} open={open} dark={dark} part={part} onPart={show} />
+          <NoticePreview design={design} data={shownAs(data, amountFor(prefs, settings, shop?.id), design.title, settings.saleDot)} open={open} dark={dark} part={part} onPart={show} />
           <View accessibilityRole="tablist" style={{ flexDirection: "row", borderBottomWidth: 1, borderColor: colors.rule, paddingHorizontal: 8 }}>
             {PARTS.map((name) => <Tap key={name} role="tab" state={{ selected: part === name }} onPress={() => show(name)} style={{ flexGrow: 1, minHeight: 50, alignItems: "center", justifyContent: "center", paddingHorizontal: 4, borderBottomWidth: 3, borderColor: part === name ? colors.blue : "transparent" }}><Text numberOfLines={1} style={{ color: part === name ? colors.ink : colors.muted, fontFamily: font.bold, fontSize: 13.5 }}>{t(partNames[name])}</Text></Tap>)}
           </View>

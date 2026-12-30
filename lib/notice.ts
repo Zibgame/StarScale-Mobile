@@ -24,14 +24,17 @@ export function partsOf(sold: Sold, lang: string, words: string, ring?: string):
   try { if (country) country = new Intl.DisplayNames([lang], { type: "region" }).of(country) ?? country; } catch { /* The code stays. */ }
   return { sale: mine.sale, amount: sold.amount, items: `${sold.items > 1 ? `${sold.items} ${mine.many}` : mine.one}${ring ? ` (${ring})` : ""}`, product: shortTitle(sold.product), shop: sold.shop, country, flag: flagOf(sold.country), order: sold.order ? `#${sold.order}` : "", words: words.trim() };
 }
-/** Beside "New sale", an estimate is written as its figure alone ("New sale · ≈ €14.20"): the seller chose which one it is. The words
+/** An estimate arrives with its words, then a colon, then the figure ("Profit: €14.20"). The seller may have a green dot before the
+ *  figure: a notification cannot colour its text, an emoji keeps its own colour. */
+export const dotted = (amount: string, on: boolean) => (on ? amount.replace(": ", ": 🟢 ") : amount);
+/** Beside "New sale", an estimate is written as its figure alone ("New sale · €14.20"): the seller chose which one it is. The words
  *  stay when "New sale" is not in the title, and when a product has no cost, so that what Etsy leaves never passes for a profit. */
-export const written = (amount: string, title: readonly string[], noCost?: boolean) => (noCost || !title.includes("sale") ? amount : amount.slice(Math.max(0, amount.indexOf("≈"))));
+export const written = (amount: string, title: readonly string[], noCost?: boolean) => (noCost || !title.includes("sale") ? amount : amount.slice(amount.indexOf(": ") < 0 ? 0 : amount.indexOf(": ") + 2));
 export type Piece = { field: NoticeField; text: string; /** What stands before it. */ gap: string };
 /** The fields that have something to say. A flag stands next to its neighbour, the others are set apart by a point. */
 export function piecesOf(fields: readonly string[], parts: Parts): Piece[] {
-  // An amount that keeps its words ("From Etsy ≈ €22.94") stands without "New sale", which would push the figure off a closed notification.
-  const figure = fields.includes("amount") && parts.amount.indexOf("≈") > 0;
+  // An amount that keeps its words ("From Etsy: €22.94") stands without "New sale", which would push the figure off a closed notification.
+  const figure = fields.includes("amount") && parts.amount.includes(": ");
   const kept = (fields as NoticeField[]).filter((field) => NOTICE_FIELDS.includes(field) && parts[field] && !(figure && field === "sale"));
   return kept.map((field, at) => ({ field, text: parts[field], gap: !at ? "" : field === "flag" || kept[at - 1] === "flag" ? " " : " · " }));
 }

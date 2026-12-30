@@ -71,6 +71,7 @@ export type AppSettings = {
   alerts: Record<Alert, AlertChoice>;
   notice: Notice;
   saleAmount: AmountChoice;
+  saleDot: boolean;
 };
 
 export const defaults: AppSettings = {
@@ -88,6 +89,7 @@ export const defaults: AppSettings = {
   // What alerts have always looked like: nothing changes for who never opens the designer.
   notice: { title: ["sale", "amount"], body: ["shop", "items"], words: "", color: "#2047FD", logo: "app", right: "none", big: "none", logoImage: null, rightImage: null, bigImage: null },
   saleAmount: "paid",
+  saleDot: true,
 };
 
 export type Value = string | boolean | null | string[];
@@ -119,7 +121,7 @@ export const rules: Record<string, Rule> = {
   ...Object.fromEntries(ALERTS.flatMap((kind) => [[`alerts.${kind}.on`, yesNo], [`alerts.${kind}.sound`, sound], [`alerts.${kind}.vibrate`, yesNo]])),
   "notice.title": some(NOTICE_FIELDS, 1, MOST_TITLE), "notice.body": some(NOTICE_FIELDS, 0, MOST_BODY), "notice.words": words, "notice.color": colour,
   "notice.logo": one(NOTICE_LOGOS), "notice.right": one(NOTICE_RIGHTS), "notice.big": one(NOTICE_BIGS),
-  saleAmount: one(AMOUNT_CHOICES),
+  saleAmount: one(AMOUNT_CHOICES), saleDot: yesNo,
   "notice.logoImage": shop, "notice.rightImage": shop, "notice.bigImage": shop,
 };
 /** What an assistant may not set: which shop opens, how a notification is drawn, and sounds only the phone can know. */
