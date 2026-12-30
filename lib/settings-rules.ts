@@ -89,7 +89,7 @@ export const defaults: AppSettings = {
   // What alerts have always looked like: nothing changes for who never opens the designer.
   notice: { title: ["sale", "amount"], body: ["shop", "items"], words: "", color: "#2047FD", logo: "app", right: "none", big: "none", logoImage: null, rightImage: null, bigImage: null },
   saleAmount: "paid",
-  saleDot: true,
+  saleDot: false,
 };
 
 export type Value = string | boolean | null | string[];
