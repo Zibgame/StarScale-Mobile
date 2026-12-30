@@ -27,7 +27,9 @@ export function partsOf(sold: Sold, lang: string, words: string, ring?: string):
 export type Piece = { field: NoticeField; text: string; /** What stands before it. */ gap: string };
 /** The fields that have something to say. A flag stands next to its neighbour, the others are set apart by a point. */
 export function piecesOf(fields: readonly string[], parts: Parts): Piece[] {
-  const kept = (fields as NoticeField[]).filter((field) => NOTICE_FIELDS.includes(field) && parts[field]);
+  // An estimate says what it is ("Profit ≈ €14.20"): "New sale" in front of it would push the figure off a closed notification.
+  const figure = fields.includes("amount") && parts.amount.includes("≈");
+  const kept = (fields as NoticeField[]).filter((field) => NOTICE_FIELDS.includes(field) && parts[field] && !(figure && field === "sale"));
   return kept.map((field, at) => ({ field, text: parts[field], gap: !at ? "" : field === "flag" || kept[at - 1] === "flag" ? " " : " · " }));
 }
 export const lineOf = (fields: readonly string[], parts: Parts) => piecesOf(fields, parts).map((piece) => piece.gap + piece.text).join("");
